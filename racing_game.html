@@ -45,7 +45,7 @@
 
   .hint { margin-top: 25px; color: #666; font-size: 14px; text-shadow: 0 0 5px rgba(0,242,255,0.3); }
 
-  #hud { position: absolute; top: 18px; left: 20px; font-size: 20px; font-weight: 800; color: #00f2ff; text-shadow: 0 0 12px rgba(0,242,255,0.8); pointer-events: none; user-select: none; line-height: 1.5; z-index: 5; letter-spacing: 1px; }
+  #hud { position: absolute; top: 18px; left: 20px; font-size: 20px; font-weight: 800; color: #00f2ff; text-shadow: 0 0 12px rgba(0,242,255,0.8); pointer-events: none; user-select: none; line-height: 1.5; z-index: 5; letter-spacing: 1px; background: rgba(3, 6, 14, 0.42); padding: 6px 14px 8px; border-radius: 10px; border: 1px solid rgba(0, 242, 255, 0.18); }
   #modeBadge { position: absolute; top: 18px; right: 20px; font-size: 17px; color: #ff00ff; text-shadow: 0 0 12px rgba(255,0,255,0.8); pointer-events: none; user-select: none; z-index: 5; letter-spacing: 1px; }
   #lapIndicator { position: absolute; top: 116px; left: 20px; font-size: 15px; color: #ff00ff; text-shadow: 0 0 10px rgba(255,0,255,0.6); pointer-events: none; user-select: none; z-index: 5; letter-spacing: 1px; }
 
@@ -2333,7 +2333,8 @@ function startRace(trackIdx) {
 
   const totalLaps = mode === 'competitive' ? 3 : 1;
   const aggression = mode === 'competitive' ? 1.0 : 0.65;
-  const maxSpeed = mode === 'competitive' ? 11 : 8.5;
+  // В соревновании игрок чуть быстрее любого бота (боты 84–97% его максимума)
+  const maxSpeed = mode === 'competitive' ? 12 : 8.5;
 
   cars = [];
 
@@ -2343,6 +2344,7 @@ function startRace(trackIdx) {
   player.angle = startAngle;
   player.totalLaps = totalLaps;
   player.maxSpeed = maxSpeed;
+  if (mode === 'competitive') player.accel = 0.2;   // чуть резвее разгон у игрока
   cars.push(player);
 
   const gridSlots = [
@@ -2361,7 +2363,10 @@ function startRace(trackIdx) {
                       CAR_DESIGNS[ci].color, CAR_DESIGNS[ci].accent,
                       botNames[i], false, true, aggression, CAR_DESIGNS[ci].style);
     b.angle = startAngle;
-    b.maxSpeed = maxSpeed * (0.85 + Math.random()*0.25);
+    const botSpeedFactor = mode === 'competitive'
+      ? 0.84 + Math.random() * 0.13   // 84–97% скорости игрока: игрок быстрее, но борьба плотная
+      : 0.85 + Math.random() * 0.25;
+    b.maxSpeed = maxSpeed * botSpeedFactor;
     b.totalLaps = totalLaps;
     cars.push(b);
   }
@@ -2625,11 +2630,9 @@ function drawRace() {
   const pl = cars[0];
   if (pl.finished) {
     hud.innerHTML = `СКОРОСТЬ: 0.0 KM/H<br>КРУГ: ${pl.totalLaps}/${pl.totalLaps} — ФИНИШ!`;
-    document.getElementById('lapIndicator').textContent = `ФИНИШ: ${pl.position}-е МЕСТО`;
   } else {
     const kmh = Math.abs(pl.speed).toFixed(1);
-    hud.innerHTML = `СКОРОСТЬ: ${kmh} KM/H<br>КРУГ: ${pl.lap}/${pl.totalLaps}<br>ПОЗИЦИЯ: ${pl.position}/${cars.length}`;
-    document.getElementById('lapIndicator').textContent = `КРУГ ${pl.lap}/${pl.totalLaps} · ПОЗИЦИЯ ${pl.position}`;
+    hud.innerHTML = `СКОРОСТЬ: ${kmh} KM/H<br>КРУГ: ${pl.lap}/${pl.totalLaps}`;
   }
 }
 
