@@ -1,0 +1,2498 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Неоновые Гонки — Браузерная версия</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', 'Roboto', sans-serif; }
+  body { background: #05050a; color: #fff; overflow: hidden; display: flex; flex-direction: column; align-items: center; justify-content: center; height: 100vh; touch-action: none; }
+  #gameCanvas { background: radial-gradient(circle at center, #0a0a1a 0%, #000000 100%); border: 4px solid #1a1a3a; border-radius: 10px; box-shadow: 0 0 60px rgba(0, 242, 255, 0.15), inset 0 0 40px rgba(255, 0, 255, 0.1); display: block; position: relative; }
+  canvas { image-rendering: crisp-edges; }
+
+  .overlay { position: absolute; top: 0; left: 0; width: 100%; height: 100%; background: rgba(5, 5, 10, 0.95); display: flex; flex-direction: column; align-items: center; justify-content: center; z-index: 20; backdrop-filter: blur(6px); }
+  .hidden { display: none !important; }
+
+  h1 { font-size: 56px; margin-bottom: 10px; letter-spacing: 8px; text-transform: uppercase;
+       background: linear-gradient(90deg, #00f2ff, #ff00ff);
+       -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+       filter: drop-shadow(0 0 10px rgba(0,242,255,0.6)); text-align: center; }
+  h2 { font-size: 26px; margin-bottom: 30px; color: #00f2ff; text-shadow: 0 0 10px rgba(0,242,255,0.6); }
+
+  .btn { background: transparent; color: #fff; border: 2px solid #00f2ff; padding: 14px 34px; font-size: 17px; border-radius: 6px; cursor: pointer; margin: 12px; min-width: 240px; text-align: center;
+         transition: all 0.2s; box-shadow: 0 0 10px rgba(0,242,255,0.2); text-transform: uppercase; letter-spacing: 1px; }
+  .btn:hover { background: rgba(0,242,255,0.15); box-shadow: 0 0 25px rgba(0,242,255,0.6), inset 0 0 15px rgba(0,242,255,0.2); transform: translateY(-2px); border-color: #ff00ff; color: #ff00ff; }
+  .btn:active { transform: translateY(0); }
+  .btn.secondary { border-color: #ff00ff; color: #ff00ff; box-shadow: 0 0 10px rgba(255,0,255,0.2); }
+  .btn.secondary:hover { border-color: #00f2ff; color: #00f2ff; box-shadow: 0 0 25px rgba(255,0,255,0.6); }
+
+  .menu-group { display: flex; flex-wrap: wrap; gap: 14px; justify-content: center; margin: 25px 0; }
+  .car-btn { background: rgba(20, 20, 40, 0.7); color: #fff; padding: 8px 12px 10px; font-size: 14px; border-radius: 8px; cursor: pointer; border: 2px solid #333; transition: all 0.2s; min-width: 126px; text-align: center; display: flex; flex-direction: column; align-items: center; gap: 2px; }
+  .car-btn.selected { border-color: #f1c40f; background: rgba(241, 196, 15, 0.15); box-shadow: 0 0 15px rgba(241,196,15,0.4); }
+  .car-btn:hover { border-color: #00f2ff; background: rgba(0,242,255,0.1); }
+  .car-thumb { width: 74px; height: 128px; display: block; filter: drop-shadow(0 4px 6px rgba(0,0,0,0.55)); }
+  .car-btn.selected .car-thumb { filter: drop-shadow(0 0 10px rgba(241,196,15,0.55)); }
+  .car-btn-name { font-weight: 800; letter-spacing: 0.4px; white-space: nowrap; }
+  .car-btn-class { font-size: 10px; letter-spacing: 1.6px; text-transform: uppercase; opacity: 0.6; }
+
+  .track-btn { background: rgba(20, 20, 40, 0.7); color: #00f2ff; padding: 12px 24px; font-size: 15px; border-radius: 6px; cursor: pointer; border: 2px solid #00f2ff; margin: 8px; transition: all 0.2s; box-shadow: 0 0 10px rgba(0,242,255,0.2); }
+  .track-btn:hover { background: rgba(0,242,255,0.15); box-shadow: 0 0 25px rgba(0,242,255,0.6); }
+
+  .hint { margin-top: 25px; color: #666; font-size: 14px; text-shadow: 0 0 5px rgba(0,242,255,0.3); }
+
+  #hud { position: absolute; top: 18px; left: 20px; font-size: 20px; font-weight: 800; color: #00f2ff; text-shadow: 0 0 12px rgba(0,242,255,0.8); pointer-events: none; user-select: none; line-height: 1.5; z-index: 5; letter-spacing: 1px; }
+  #modeBadge { position: absolute; top: 18px; right: 20px; font-size: 17px; color: #ff00ff; text-shadow: 0 0 12px rgba(255,0,255,0.8); pointer-events: none; user-select: none; z-index: 5; letter-spacing: 1px; }
+  #lapIndicator { position: absolute; top: 116px; left: 20px; font-size: 15px; color: #ff00ff; text-shadow: 0 0 10px rgba(255,0,255,0.6); pointer-events: none; user-select: none; z-index: 5; letter-spacing: 1px; }
+
+  /* Строки таблицы результатов */
+  #resultsList .row { display: flex; justify-content: center; align-items: baseline; gap: 16px; font-size: 20px; line-height: 1.95; letter-spacing: 1px; }
+  #resultsList .row .pos { min-width: 30px; text-align: right; color: #ffd0fb; text-shadow: 0 0 10px rgba(255,0,255,0.55); }
+  #resultsList .row .nm { min-width: 200px; text-align: left; color: #eaf6ff; }
+  #resultsList .row .tm { min-width: 110px; text-align: right; color: #8ef3ff; text-shadow: 0 0 8px rgba(0,242,255,0.45); font-variant-numeric: tabular-nums; }
+  #resultsList .row.me .nm { color: #7df6ff; text-shadow: 0 0 12px rgba(0,242,255,0.6); }
+  #resultsList .row.head { font-size: 12px; letter-spacing: 2px; line-height: 1.4; text-transform: uppercase; color: #7f86ad; border-bottom: 1px solid rgba(0,242,255,0.25); padding-bottom: 6px; margin-bottom: 6px; }
+  #resultsList .row.head span { color: #7f86ad; text-shadow: none; }
+
+  /* Ввод имени */
+  .name-input { background: rgba(20, 20, 40, 0.9); border: 2px solid #00f2ff; color: #fff; font-size: 20px; padding: 12px 20px; border-radius: 6px; margin: 15px 0; min-width: 260px; text-align: center; outline: none; box-shadow: 0 0 15px rgba(0,242,255,0.3); }
+  .name-input:focus { border-color: #ff00ff; box-shadow: 0 0 25px rgba(255,0,255,0.5); }
+
+  /* Сканирующие линии (CRT/неоновый эффект) */
+  .scanlines { position: absolute; top: 0; left: 0; width: 100%; height: 100%; background: linear-gradient(to bottom, rgba(255,255,255,0), rgba(255,255,255,0) 50%, rgba(0,0,0,0.15) 50%, rgba(0,0,0,0.15)); background-size: 100% 4px; pointer-events: none; z-index: 15; }
+  .vignette { position: absolute; top: 0; left: 0; width: 100%; height: 100%; background: radial-gradient(circle, transparent 60%, black 100%); pointer-events: none; z-index: 14; }
+
+</style>
+</head>
+<body>
+
+<canvas id="gameCanvas" width="1100" height="800"></canvas>
+<div class="scanlines"></div>
+<div class="vignette"></div>
+
+<div id="hud">СКОРОСТЬ: 0.0 KM/H<br>КРУГ: 1/3</div>
+<div id="modeBadge">РЕЖИМ: —</div>
+<div id="lapIndicator"></div>
+
+<!-- Главное меню -->
+<div id="menuMain" class="overlay">
+  <h1>НЕОН ГОНКИ</h1>
+  <div class="menu-group">
+    <button class="btn" onclick="setMode('competitive')">Соревнование (3 круга)</button>
+    <button class="btn" onclick="setMode('regular')">Обычная гонка (1 круг)</button>
+    <button class="btn" onclick="window.close()">Выход</button>
+  </div>
+  <div class="hint">Управление: <b>W/A/S/D</b> или <b>Стрелки</b> · <b>Пробел</b> — дрифт</div>
+</div>
+
+<!-- Выбор машины -->
+<div id="menuCar" class="overlay hidden">
+  <h2>Выберите машину</h2>
+  <div class="menu-group" id="carGrid"></div>
+  <div class="menu-group">
+    <button class="btn" onclick="showTrackSelect()">Далее — трасса</button>
+    <button class="btn secondary" onclick="showMainMenu()">Назад</button>
+  </div>
+</div>
+
+<!-- Выбор трассы -->
+<div id="menuTrack" class="overlay hidden">
+  <h2>Выберите трассу</h2>
+  <div class="menu-group" id="trackGrid"></div>
+  <div class="menu-group">
+    <button class="btn secondary" onclick="showCarSelect()">Назад</button>
+  </div>
+</div>
+
+<!-- Ввод имени игрока -->
+<div id="menuName" class="overlay hidden">
+  <h2>Введите своё имя</h2>
+  <input type="text" id="playerNameInput" class="name-input" maxlength="12" placeholder="Гонщик" autocomplete="off">
+  <div class="menu-group">
+    <button class="btn" onclick="confirmName()">Готово — старт!</button>
+    <button class="btn secondary" onclick="showTrackSelect()">Назад</button>
+  </div>
+</div>
+
+<!-- Экран результатов -->
+<div id="menuResults" class="overlay hidden">
+  <h1 id="resultsTitle">ФИНИШ</h1>
+  <div id="victoryText" style="font-size:56px; font-weight:900; color:#00f2ff; text-shadow:0 0 20px rgba(0,242,255,0.9), 0 0 40px rgba(255,0,255,0.6); margin:25px 0; letter-spacing:4px; display:none;">ПОБЕДА!</div>
+  <div id="resultsList" style="text-align:center; font-size:22px; line-height:2; margin-top:20px;"></div>
+  <div class="menu-group" style="margin-top:40px;">
+    <button class="btn" onclick="showMainMenu()">В меню (R)</button>
+  </div>
+</div>
+
+<script>
+/* ==================== КОНСТАНТЫ ==================== */
+const CANVAS_W = 1100;
+const CANVAS_H = 800;
+const WORLD_W = 2200;  // в 2 раза шире
+const WORLD_H = 1600;  // в 2 раза выше
+
+const NEON_BLUE = '#00f2ff';
+const NEON_PINK = '#ff00ff';
+const NEON_PURPLE = '#bc13fe';
+
+const CAR_DESIGNS = [
+  { name: "Azure GT",      color: '#00f2ff', accent: '#0088ff', style: 'gt',       label: "Гран туризмо" },
+  { name: "Crimson Hyper", color: '#ff00ff', accent: '#cc0099', style: 'hyper',    label: "Гиперкар" },
+  { name: "Volt Muscle",   color: '#00ff88', accent: '#00cc66', style: 'muscle',   label: "Маскл-кар" },
+  { name: "Gold Formula",  color: '#f1c40f', accent: '#d4a017', style: 'formula',  label: "Формула" },
+  { name: "Void Roadster", color: '#bc13fe', accent: '#8a2be2', style: 'roadster', label: "Родстер" },
+  { name: "Sunset Rally",  color: '#ff6b6b', accent: '#ee5a5a', style: 'rally',    label: "Ралли" },
+];
+
+const BOT_NAMES = ['Некс', 'Зирон', 'Вирон', 'Орион', 'Ксай', 'Джей', 'Кай', 'Рик'];
+
+const TRACK_DESIGNS = [
+  {
+    name: "Цифровой автодром",
+    grass: '#0a0a1a',
+    road: '#111122',
+    border: NEON_BLUE,
+    finish: NEON_PINK,
+    offroadGrip: 0.65,
+    roadWidth: 128, // в 2 раза шире
+    glowColor: NEON_BLUE,
+    waypoints: [
+      [1120,240],[1400,240],[1680,400],[1880,660],[1880,940],
+      [1720,1140],[1400,1220],[1080,1220],[800,1100],[600,860],
+      [600,580],[800,400]
+    ]
+  },
+  {
+    name: "Вирусная трасса",
+    grass: '#1a0a1a',
+    road: '#1a1122',
+    border: NEON_PINK,
+    finish: NEON_BLUE,
+    offroadGrip: 0.45,
+    roadWidth: 128,
+    glowColor: NEON_PINK,
+    waypoints: [
+      [1040,280],[1440,280],[1760,480],[1920,780],[1860,1100],
+      [1520,1240],[1120,1260],[720,1220],[480,1020],[400,740],
+      [520,460],[800,300]
+    ]
+  },
+  {
+    name: "Киберпуть",
+    grass: '#0a0a1a',
+    road: '#111122',
+    border: '#bc13fe',
+    finish: '#ffffff',
+    offroadGrip: 0.25,
+    roadWidth: 128,
+    glowColor: '#bc13fe',
+    waypoints: [
+      [1120,420],[1400,420],[1640,580],[1680,820],[1560,1040],
+      [1280,1100],[1000,1040],[880,820],[920,580]
+    ]
+  },
+  {
+    name: "Ночной неон",
+    grass: '#05050a',
+    road: '#1a1a2e',
+    border: '#00ffff',
+    finish: '#ff00ff',
+    offroadGrip: 0.55,
+    roadWidth: 120,
+    glowColor: '#00ffff',
+    waypoints: [
+      [1120,200],[1440,200],[1720,360],[1880,640],[1880,960],
+      [1680,1160],[1360,1240],[1040,1240],[720,1120],[560,840],
+      [520,520],[800,320]
+    ]
+  },
+  {
+    name: "Лабиринт света",
+    grass: '#0a1a0a',
+    road: '#1a2a1a',
+    border: '#00ff88',
+    finish: '#ffff00',
+    offroadGrip: 0.4,
+    roadWidth: 116,
+    glowColor: '#00ff88',
+    waypoints: [
+      [1120,280],[1480,280],[1760,520],[1840,840],[1640,1080],
+      [1400,1160],[1080,1120],[800,1040],[640,800],[640,520],
+      [840,320],[1120,320]
+    ]
+  },
+  {
+    name: "Космическая трасса",
+    grass: '#050510',
+    road: '#1a1a3a',
+    border: '#bc13fe',
+    finish: '#00f2ff',
+    offroadGrip: 0.3,
+    roadWidth: 132,
+    glowColor: '#bc13fe',
+    waypoints: [
+      [1120,180],[1520,180],[1840,400],[1920,800],[1680,1120],
+      [1280,1240],[880,1240],[480,1120],[360,800],[440,400],
+      [760,240],[1120,280]
+    ]
+  }
+];
+
+/* ==================== СОСТОЯНИЕ ==================== */
+const canvas = document.getElementById('gameCanvas');
+const ctx = canvas.getContext('2d', { alpha: false });
+const trackCanvas = document.createElement('canvas');
+trackCanvas.width = WORLD_W;
+trackCanvas.height = WORLD_H;
+const tctx = trackCanvas.getContext('2d', { alpha: false });
+
+const keys = {};
+let gameState = 'menu';
+let selectedCar = 0;
+let selectedTrack = 0;
+let mode = 'competitive';
+let playerName = 'Гонщик';
+let cars = [];
+let track = null;
+let waypoints = [];
+let offroadGrip = 0.6;
+let particles = [];
+let screenShake = 0;
+let raceStartTime = 0;
+
+// Камера (следует за игроком): cameraX/cameraY — точка мира в центре экрана
+let cameraX = 0;
+let cameraY = 0;
+const CAMERA_SMOOTH = 18; // скорость догона камеры (1/с)
+
+window.addEventListener('keydown', e => {
+  // не перехватываем ввод, когда игрок печатает имя
+  if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA')) return;
+  keys[e.key.toLowerCase()] = true;
+});
+window.addEventListener('keyup', e => { keys[e.key.toLowerCase()] = false; });
+window.addEventListener('blur', () => {
+  for (const k in keys) keys[k] = false;
+  keys[' '] = false;
+});
+
+/* ==================== УТИЛИТЫ ==================== */
+function dist(p1, p2) { return Math.hypot(p1[0]-p2[0], p1[1]-p2[1]); }
+function distToSegment(px, py, x1, y1, x2, y2) {
+  const dx = x2 - x1, dy = y2 - y1;
+  const len2 = dx*dx + dy*dy;
+  if (len2 === 0) return Math.hypot(px - x1, py - y1);
+  let t = ((px - x1)*dx + (py - y1)*dy) / len2;
+  t = Math.max(0, Math.min(1, t));
+  return Math.hypot(px - (x1 + t*dx), py - (y1 + t*dy));
+}
+function angleDiff(a, b) {
+  // Корректная нормализация в диапазон (-π, π]: иначе боты могли
+  // поворачивать «длинным» путём и нарезать круги вокруг вэйпоинтов.
+  let d = (a - b) % (2 * Math.PI);
+  if (d > Math.PI) d -= 2 * Math.PI;
+  if (d < -Math.PI) d += 2 * Math.PI;
+  return d;
+}
+function randomRange(min, max) { return Math.random()*(max-min) + min; }
+
+/* ==================== ЦВЕТА И ПРОЦЕДУРНЫЕ ЭФФЕКТЫ ==================== */
+function hexToRgb(hex) {
+  let h = String(hex || '').replace('#', '');
+  if (h.length === 3) h = h.split('').map(c => c + c).join('');
+  const n = parseInt(h, 16);
+  if (isNaN(n) || h.length < 6) return [215, 219, 226];
+  return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+}
+// amt > 0 — светлее (к белому), amt < 0 — темнее (к чёрному)
+function shade(hex, amt, alpha = 1) {
+  const [r, g, b] = hexToRgb(hex);
+  const t = Math.abs(amt);
+  const mix = (c, target) => Math.round(c + (target - c) * t);
+  const [nr, ng, nb] = amt >= 0
+    ? [mix(r, 255), mix(g, 255), mix(b, 255)]
+    : [mix(r, 0), mix(g, 0), mix(b, 0)];
+  return `rgba(${nr},${ng},${nb},${alpha})`;
+}
+
+/* --- Спрайты дыма: мягкие клубы с несколькими лепестками --- */
+const SMOKE_CACHE = {};
+function getSmokePuffs(color) {
+  const key = String(color || '#d7dbe2').toLowerCase();
+  if (SMOKE_CACHE[key]) return SMOKE_CACHE[key];
+  const [r, g, b] = hexToRgb(key);
+  const puffs = [];
+  for (let v = 0; v < 6; v++) {
+    const c = document.createElement('canvas');
+    c.width = c.height = 128;
+    const q = c.getContext('2d');
+    const blob = (cx, cy, rad, alpha, mul = 1) => {
+      const rr = Math.min(255, r * mul) | 0;
+      const gg = Math.min(255, g * mul) | 0;
+      const bb = Math.min(255, b * mul) | 0;
+      const gr = q.createRadialGradient(cx, cy, 0, cx, cy, rad);
+      gr.addColorStop(0, `rgba(${rr},${gg},${bb},${alpha})`);
+      gr.addColorStop(0.42, `rgba(${rr},${gg},${bb},${alpha * 0.55})`);
+      gr.addColorStop(0.74, `rgba(${rr},${gg},${bb},${alpha * 0.18})`);
+      gr.addColorStop(1, `rgba(${rr},${gg},${bb},0)`);
+      q.fillStyle = gr;
+      q.beginPath(); q.arc(cx, cy, rad, 0, Math.PI * 2); q.fill();
+    };
+    // основной клуб + неровные боковые лепестки для «живой» формы
+    blob(64 + (Math.random() - 0.5) * 8, 64 + (Math.random() - 0.5) * 8, 50, 0.72);
+    blob(64 + (Math.random() - 0.5) * 38, 64 + (Math.random() - 0.5) * 38, 35, 0.42, 0.86);
+    blob(64 + (Math.random() - 0.5) * 44, 64 + (Math.random() - 0.5) * 44, 29, 0.36, 0.94);
+    blob(64 + (Math.random() - 0.5) * 30, 64 + (Math.random() - 0.5) * 30, 24, 0.30, 1.10);
+    puffs.push(c);
+  }
+  SMOKE_CACHE[key] = puffs;
+  return puffs;
+}
+
+/* --- Световой конус фар (мягкий тёплый луч) --- */
+function makeLightCone() {
+  const W = 280, H = 340;
+  const c = document.createElement('canvas');
+  c.width = W; c.height = H;
+  const q = c.getContext('2d');
+  const ox = W / 2, oy = H - 8;     // источник света у нижнего края спрайта
+  const len = 300, spread = 0.42;   // дальность и полуугол луча (~24°)
+  if ('filter' in q) q.filter = 'blur(8px)';
+  q.beginPath();
+  q.moveTo(ox - 5, oy);
+  q.lineTo(ox - Math.sin(spread) * len, oy - Math.cos(spread) * len);
+  q.quadraticCurveTo(ox, oy - len * 1.07, ox + Math.sin(spread) * len, oy - Math.cos(spread) * len);
+  q.closePath();
+  q.clip();
+  const gr = q.createRadialGradient(ox, oy, 2, ox, oy, len);
+  gr.addColorStop(0, 'rgba(255,246,224,0.90)');
+  gr.addColorStop(0.16, 'rgba(255,242,210,0.55)');
+  gr.addColorStop(0.45, 'rgba(255,238,200,0.24)');
+  gr.addColorStop(0.78, 'rgba(255,234,194,0.07)');
+  gr.addColorStop(1, 'rgba(255,234,194,0)');
+  q.fillStyle = gr;
+  q.fillRect(0, 0, W, H);
+  // горячее пятно у самих фар
+  const hot = q.createRadialGradient(ox, oy, 0, ox, oy, 64);
+  hot.addColorStop(0, 'rgba(255,252,240,0.95)');
+  hot.addColorStop(0.4, 'rgba(255,250,235,0.30)');
+  hot.addColorStop(1, 'rgba(255,250,235,0)');
+  q.fillStyle = hot;
+  q.fillRect(0, 0, W, H);
+  return c;
+}
+const LIGHT_CONE = makeLightCone();
+
+/* --- Спрайты свечения --- */
+function makeGlow(r, g, b, core = 0.9) {
+  const c = document.createElement('canvas');
+  c.width = c.height = 128;
+  const q = c.getContext('2d');
+  const gr = q.createRadialGradient(64, 64, 0, 64, 64, 64);
+  gr.addColorStop(0, `rgba(255,255,255,${core})`);
+  gr.addColorStop(0.18, `rgba(${r},${g},${b},${core * 0.78})`);
+  gr.addColorStop(0.45, `rgba(${r},${g},${b},${core * 0.30})`);
+  gr.addColorStop(1, `rgba(${r},${g},${b},0)`);
+  q.fillStyle = gr;
+  q.fillRect(0, 0, 128, 128);
+  return c;
+}
+const GLOW_WARM = makeGlow(255, 226, 170, 0.9);
+const GLOW_RED  = makeGlow(255, 58, 42, 0.9);
+const GLOW_DUST = makeGlow(200, 188, 168, 0.7);
+
+/* ==================== ЧАСТИЦЫ (ДЫМ / ПЫЛЬ) ==================== */
+const SMOKE_TIRE = '#d3d7de';   // дым от шин при дрифте
+const SMOKE_BRAKE = '#e6e8ec';  // густой белый дым торможения
+const DUST_COLOR = '#8a8378';   // пыль с обочины
+
+class Particle {
+  constructor(x, y, color, speed, life, opts = {}) {
+    const ang = Math.random() * Math.PI * 2;
+    const sp = speed * (0.35 + Math.random() * 0.65);
+    this.x = x; this.y = y;
+    this.vx = Math.cos(ang) * sp + (opts.vx || 0);
+    this.vy = Math.sin(ang) * sp + (opts.vy || 0);
+    this.color = color || SMOKE_TIRE;
+    this.life = life;
+    this.maxLife = life;
+    this.size = opts.size !== undefined ? opts.size : randomRange(6, 9);
+    this.grow = opts.grow !== undefined ? opts.grow : randomRange(0.28, 0.5);
+    this.drag = opts.drag !== undefined ? opts.drag : 0.94;
+    this.alpha = opts.alpha !== undefined ? opts.alpha : 0.55;
+    this.rot = Math.random() * Math.PI * 2;
+    this.rotSpeed = (Math.random() - 0.5) * 0.03;
+    this.puffs = getSmokePuffs(this.color);
+    this.variant = Math.floor(Math.random() * this.puffs.length);
+  }
+  update() {
+    this.x += this.vx;
+    this.y += this.vy;
+    this.vx *= this.drag;
+    this.vy *= this.drag;
+    this.size += this.grow;
+    this.rot += this.rotSpeed;
+    this.life--;
+  }
+  draw() {
+    const t = Math.max(0, this.life / this.maxLife);  // 1 → 0
+    const fadeIn = Math.min(1, (1 - t) * 9);          // быстрое появление
+    const fadeOut = Math.pow(t, 1.35);                // плавное рассеивание
+    const a = this.alpha * fadeIn * fadeOut;
+    if (a <= 0.004) return;
+    const sprite = this.puffs[this.variant];
+    const d = this.size * 2;
+    ctx.save();
+    ctx.globalAlpha = a;
+    ctx.translate(this.x, this.y);
+    ctx.rotate(this.rot);
+    ctx.drawImage(sprite, -this.size, -this.size, d, d);
+    ctx.restore();
+  }
+}
+
+function spawnParticles(x, y, color, count = 3, speed = 2, life = 30, opts = {}) {
+  for (let i = 0; i < count; i++) particles.push(new Particle(x, y, color, speed, life, opts));
+}
+
+/* ==================== СПРАЙТЫ МАШИН (TOP-DOWN) ==================== */
+const CAR_SPR_W = 68, CAR_SPR_H = 118, CAR_SPR_SCALE = 2.5;
+const CAR_SPRITES = {};
+
+function makeCarSprite(color, accent, styleName) {
+  if (styleName && styleName !== 'gt' && CAR_STYLE_VARIANTS[styleName]) {
+    return makeVariantSprite(color, accent, styleName);
+  }
+  const cv = document.createElement('canvas');
+  cv.width = Math.ceil(CAR_SPR_W * CAR_SPR_SCALE);
+  cv.height = Math.ceil(CAR_SPR_H * CAR_SPR_SCALE);
+  const g = cv.getContext('2d');
+  g.scale(CAR_SPR_SCALE, CAR_SPR_SCALE);
+  g.translate(CAR_SPR_W / 2, CAR_SPR_H / 2); // (0,0) — центр машины, -y — вперёд
+  g.lineJoin = 'round';
+  g.lineCap = 'round';
+
+  const rr = (x, y, w, h, r) => {
+    g.beginPath();
+    g.moveTo(x + r, y);
+    g.arcTo(x + w, y, x + w, y + h, r);
+    g.arcTo(x + w, y + h, x, y + h, r);
+    g.arcTo(x, y + h, x, y, r);
+    g.arcTo(x, y, x + w, y, r);
+    g.closePath();
+  };
+  const poly = (pts) => {
+    g.beginPath();
+    pts.forEach((p, i) => i ? g.lineTo(p[0], p[1]) : g.moveTo(p[0], p[1]));
+    g.closePath();
+  };
+  // Силуэт кузова: узкий нос, широкие крылья, выраженная корма
+  const bodyPath = () => {
+    g.beginPath();
+    g.moveTo(0, -50);
+    g.bezierCurveTo(8, -50, 16, -48, 20, -44);
+    g.bezierCurveTo(23, -40, 25, -33, 26, -25);
+    g.bezierCurveTo(27, -17, 25, -9, 24, -3);
+    g.bezierCurveTo(23, 4, 24, 14, 26, 22);
+    g.bezierCurveTo(28, 31, 27, 41, 23, 46);
+    g.bezierCurveTo(20, 48.5, 12, 50, 0, 50);
+    g.bezierCurveTo(-12, 50, -20, 48.5, -23, 46);
+    g.bezierCurveTo(-27, 41, -28, 31, -26, 22);
+    g.bezierCurveTo(-24, 14, -23, 4, -24, -3);
+    g.bezierCurveTo(-25, -9, -27, -17, -26, -25);
+    g.bezierCurveTo(-25, -33, -23, -40, -20, -44);
+    g.bezierCurveTo(-16, -48, -8, -50, 0, -50);
+    g.closePath();
+  };
+
+  /* --- шины (слегка выступают из арок) --- */
+  const tire = (x, y, w, h) => {
+    const tg = g.createLinearGradient(x - w / 2, 0, x + w / 2, 0);
+    tg.addColorStop(0, '#040405'); tg.addColorStop(0.5, '#1b1d22'); tg.addColorStop(1, '#070708');
+    g.fillStyle = tg;
+    rr(x - w / 2, y - h / 2, w, h, 3); g.fill();
+    g.strokeStyle = 'rgba(255,255,255,0.08)'; g.lineWidth = 0.7;
+    for (let ty = y - h / 2 + 3; ty < y + h / 2 - 1; ty += 2.6) {
+      g.beginPath(); g.moveTo(x - w / 2 + 1.2, ty); g.lineTo(x + w / 2 - 1.2, ty + 0.7); g.stroke();
+    }
+  };
+  tire(-24, -29, 9, 21);
+  tire( 24, -29, 9, 21);
+  tire(-25.2, 27, 10, 22);
+  tire( 25.2, 27, 10, 22);
+
+  /* --- передний сплиттер и задний диффузор --- */
+  const carbon = g.createLinearGradient(-24, 0, 24, 0);
+  carbon.addColorStop(0, '#2b2f36'); carbon.addColorStop(0.5, '#17191d'); carbon.addColorStop(1, '#090a0c');
+  g.fillStyle = carbon;
+  rr(-23, -52.2, 46, 7.5, 3); g.fill();
+  rr(-22, 45.2, 44, 8.2, 2.5); g.fill();
+  g.strokeStyle = shade(accent, 0.15, 0.75); g.lineWidth = 1;
+  g.beginPath(); g.moveTo(-20, -50.8); g.quadraticCurveTo(0, -52.6, 20, -50.8); g.stroke();
+  g.fillStyle = 'rgba(0,0,0,0.55)';
+  for (const fx of [-10, -4, 4, 10]) g.fillRect(fx - 0.9, 47, 1.8, 6);
+
+  /* --- кузов: лак с градиентом --- */
+  bodyPath();
+  const paint = g.createLinearGradient(-26, -44, 26, 46);
+  paint.addColorStop(0, shade(color, 0.52));
+  paint.addColorStop(0.18, shade(color, 0.22));
+  paint.addColorStop(0.42, color);
+  paint.addColorStop(0.70, shade(color, -0.28));
+  paint.addColorStop(1, shade(color, -0.58));
+  g.fillStyle = paint; g.fill();
+
+  g.save();
+  bodyPath(); g.clip();
+
+  // блик лака слева и затенение справа
+  const sheen = g.createLinearGradient(-27, 0, 27, 0);
+  sheen.addColorStop(0, 'rgba(255,255,255,0)');
+  sheen.addColorStop(0.20, 'rgba(255,255,255,0.30)');
+  sheen.addColorStop(0.34, 'rgba(255,255,255,0.05)');
+  sheen.addColorStop(0.68, 'rgba(0,0,0,0.10)');
+  sheen.addColorStop(1, 'rgba(0,0,0,0.42)');
+  g.fillStyle = sheen; g.fillRect(-34, -56, 68, 114);
+
+  // затемнение бампера и кормы
+  const frontShade = g.createLinearGradient(0, -52, 0, -36);
+  frontShade.addColorStop(0, 'rgba(0,0,0,0.35)'); frontShade.addColorStop(1, 'rgba(0,0,0,0)');
+  g.fillStyle = frontShade; g.fillRect(-34, -56, 68, 20);
+  const rearShade = g.createLinearGradient(0, 36, 0, 52);
+  rearShade.addColorStop(0, 'rgba(0,0,0,0)'); rearShade.addColorStop(1, 'rgba(0,0,0,0.40)');
+  g.fillStyle = rearShade; g.fillRect(-34, 36, 68, 22);
+
+  // расшивка капота и багажника
+  g.strokeStyle = 'rgba(0,0,0,0.26)'; g.lineWidth = 0.9;
+  for (const s of [-1, 1]) {
+    g.beginPath(); g.moveTo(s * 13.5, -20.5); g.quadraticCurveTo(s * 16, -34, s * 10, -46); g.stroke();
+    g.beginPath(); g.moveTo(s * 14.5, 25.5); g.quadraticCurveTo(s * 16, 34, s * 12, 45); g.stroke();
+  }
+  // воздуховоды на капоте
+  for (const s of [-1, 1]) {
+    g.fillStyle = 'rgba(0,0,0,0.50)';
+    poly([[s * 11, -31], [s * 19, -26], [s * 19, -23], [s * 11, -28]]); g.fill();
+    g.strokeStyle = 'rgba(255,255,255,0.16)'; g.lineWidth = 0.7;
+    g.beginPath(); g.moveTo(s * 11, -31); g.lineTo(s * 19, -26); g.stroke();
+  }
+  // стыки дверей и ручки
+  g.strokeStyle = 'rgba(0,0,0,0.30)'; g.lineWidth = 0.8;
+  for (const s of [-1, 1]) {
+    g.beginPath(); g.moveTo(s * 16.5, -11.5); g.lineTo(s * 24.5, -10); g.stroke();
+    g.beginPath(); g.moveTo(s * 16.5, 13.5); g.lineTo(s * 25, 15.5); g.stroke();
+    g.fillStyle = 'rgba(0,0,0,0.45)';
+    rr(s * 21.8 - 1.6, 1.5, 3.2, 1.6, 0.8); g.fill();
+  }
+  g.restore();
+
+  /* --- остекление и крыша --- */
+  // боковые стёкла
+  for (const s of [-1, 1]) {
+    g.beginPath();
+    g.moveTo(s * 24.6, -13.5);
+    g.quadraticCurveTo(s * 20, -18, s * 17, -18.5);
+    g.lineTo(s * 14.6, -7.5);
+    g.lineTo(s * 14.6, 12.5);
+    g.quadraticCurveTo(s * 19, 13.5, s * 23.4, 15.5);
+    g.quadraticCurveTo(s * 25.5, 2, s * 24.6, -13.5);
+    g.closePath();
+    const sg = g.createLinearGradient(s * 25, -16, s * 15, 14);
+    sg.addColorStop(0, '#3c6788'); sg.addColorStop(0.45, '#152838'); sg.addColorStop(1, '#070d14');
+    g.fillStyle = sg; g.fill();
+    g.strokeStyle = 'rgba(0,0,0,0.6)'; g.lineWidth = 0.9; g.stroke();
+  }
+
+  // лобовое стекло
+  g.beginPath();
+  g.moveTo(-17.2, -19.5);
+  g.quadraticCurveTo(0, -22.5, 17.2, -19.5);
+  g.lineTo(14.6, -7.6);
+  g.quadraticCurveTo(0, -5.8, -14.6, -7.6);
+  g.closePath();
+  const wg = g.createLinearGradient(-16, -21, 13, -7);
+  wg.addColorStop(0, '#c2e0f5'); wg.addColorStop(0.25, '#5c88ab');
+  wg.addColorStop(0.58, '#1d3549'); wg.addColorStop(1, '#0a141d');
+  g.fillStyle = wg; g.fill();
+  g.save(); g.clip();
+  g.fillStyle = 'rgba(255,255,255,0.22)';
+  poly([[-14, -24], [-7, -24], [-11.5, -4], [-18, -4]]); g.fill();
+  g.fillStyle = 'rgba(255,255,255,0.12)';
+  poly([[-1.5, -24], [2.5, -24], [-1, -4], [-5, -4]]); g.fill();
+  g.restore();
+  g.strokeStyle = 'rgba(0,0,0,0.62)'; g.lineWidth = 1; g.stroke();
+
+  // крыша
+  rr(-14.6, -7.8, 29.2, 21.4, 5.2);
+  const rg = g.createLinearGradient(-14.6, -8, 14.6, 13.6);
+  rg.addColorStop(0, shade(color, 0.30)); rg.addColorStop(0.35, shade(color, -0.06));
+  rg.addColorStop(0.75, shade(color, -0.42)); rg.addColorStop(1, shade(color, -0.60));
+  g.fillStyle = rg; g.fill();
+  g.save(); g.clip();
+  const rgl = g.createRadialGradient(-6, -3, 1, -6, -3, 18);
+  rgl.addColorStop(0, 'rgba(255,255,255,0.34)'); rgl.addColorStop(1, 'rgba(255,255,255,0)');
+  g.fillStyle = rgl; g.fillRect(-16, -9, 32, 24);
+  g.restore();
+  g.strokeStyle = 'rgba(0,0,0,0.62)'; g.lineWidth = 1; g.stroke();
+
+  // заднее стекло
+  g.beginPath();
+  g.moveTo(-14.6, 13);
+  g.quadraticCurveTo(0, 11.8, 14.6, 13);
+  g.lineTo(18, 24.6);
+  g.quadraticCurveTo(0, 27, -18, 24.6);
+  g.closePath();
+  const rwg = g.createLinearGradient(-15, 12, 12, 26);
+  rwg.addColorStop(0, '#8fb4d1'); rwg.addColorStop(0.30, '#3d6484');
+  rwg.addColorStop(0.68, '#172b3c'); rwg.addColorStop(1, '#080f17');
+  g.fillStyle = rwg; g.fill();
+  g.save(); g.clip();
+  g.fillStyle = 'rgba(255,255,255,0.15)';
+  poly([[-13, 11], [-7, 11], [-9, 28], [-15, 28]]); g.fill();
+  g.restore();
+  g.strokeStyle = 'rgba(0,0,0,0.62)'; g.lineWidth = 1; g.stroke();
+
+  /* --- гоночные полосы (капот, крыша, багажник) --- */
+  g.save();
+  bodyPath(); g.clip();
+  const drawStripe = (y0, y1) => {
+    for (const s of [-1, 1]) {
+      const x = s * 3.3;
+      const sg = g.createLinearGradient(x - 1.4, 0, x + 1.4, 0);
+      sg.addColorStop(0, shade(accent, 0.45, 0.95));
+      sg.addColorStop(0.5, shade(accent, 0.12, 0.95));
+      sg.addColorStop(1, shade(accent, -0.25, 0.95));
+      g.fillStyle = sg;
+      g.fillRect(x - 1.35, y0, 2.7, y1 - y0);
+    }
+  };
+  drawStripe(-55, -22.4);
+  drawStripe(-7.4, 12.2);
+  drawStripe(26.4, 55);
+  g.strokeStyle = 'rgba(255,255,255,0.22)'; g.lineWidth = 0.6;
+  for (const s of [-1, 1]) {
+    g.beginPath(); g.moveTo(s * 4.55, -48); g.lineTo(s * 4.55, -22.6); g.stroke();
+    g.beginPath(); g.moveTo(s * 4.55, 26.8); g.lineTo(s * 4.55, 48); g.stroke();
+  }
+  g.restore();
+
+  /* --- зеркала --- */
+  for (const s of [-1, 1]) {
+    const x = s > 0 ? 24.5 : -29.3;
+    g.fillStyle = shade(color, -0.10);
+    rr(x, -16.6, 4.8, 4.6, 2); g.fill();
+    g.strokeStyle = 'rgba(0,0,0,0.55)'; g.lineWidth = 0.8; g.stroke();
+    g.fillStyle = 'rgba(150,200,235,0.55)';
+    rr(s > 0 ? x + 2.1 : x + 0.6, -16, 2.1, 3.2, 0.9); g.fill();
+  }
+
+  /* --- антикрыло --- */
+  g.fillStyle = '#111317';
+  for (const s of [-1, 1]) { rr(s * 9 - 1.6, 34.5, 3.2, 4, 1); g.fill(); }
+  const wgrad = g.createLinearGradient(0, 34.5, 0, 40.5);
+  wgrad.addColorStop(0, '#3a3f48'); wgrad.addColorStop(0.35, '#1b1e23'); wgrad.addColorStop(1, '#08090b');
+  rr(-25, 34.5, 50, 6, 2.6);
+  g.fillStyle = wgrad; g.fill();
+  g.strokeStyle = 'rgba(255,255,255,0.28)'; g.lineWidth = 0.7;
+  g.beginPath(); g.moveTo(-23, 35.4); g.lineTo(23, 35.4); g.stroke();
+  g.strokeStyle = 'rgba(0,0,0,0.7)'; g.lineWidth = 0.8;
+  rr(-25, 34.5, 50, 6, 2.6); g.stroke();
+  // торцевые шайбы
+  for (const s of [-1, 1]) {
+    g.fillStyle = '#0d0f12';
+    rr(s > 0 ? 23.6 : -27.2, 33, 3.6, 9.5, 1.4); g.fill();
+    g.fillStyle = shade(accent, 0.15, 0.9);
+    g.fillRect(s > 0 ? 23.9 : -26.9, 34.2, 3, 1.2);
+  }
+
+  /* --- фары --- */
+  for (const s of [-1, 1]) {
+    g.save();
+    g.scale(s, 1);
+    g.beginPath();
+    g.moveTo(10, -47.6);
+    g.quadraticCurveTo(18.5, -47.2, 21.6, -42.6);
+    g.quadraticCurveTo(18.4, -40.6, 15.4, -41.6);
+    g.quadraticCurveTo(12, -43.2, 9.4, -45.4);
+    g.closePath();
+    const hg = g.createLinearGradient(10, -47.5, 21, -41);
+    hg.addColorStop(0, '#ffffff'); hg.addColorStop(0.5, '#e8f6ff'); hg.addColorStop(1, '#98c8ea');
+    g.fillStyle = hg; g.fill();
+    g.strokeStyle = 'rgba(15,25,35,0.75)'; g.lineWidth = 0.8; g.stroke();
+    g.fillStyle = 'rgba(255,255,255,0.9)';
+    g.beginPath(); g.arc(14.2, -44.2, 1.15, 0, Math.PI * 2); g.fill();
+    g.fillStyle = 'rgba(255,196,110,0.85)';
+    g.beginPath(); g.arc(18.3, -44.4, 0.95, 0, Math.PI * 2); g.fill();
+    g.restore();
+  }
+
+  /* --- задние фонари --- */
+  for (const s of [-1, 1]) {
+    g.save();
+    g.scale(s, 1);
+    g.beginPath();
+    g.moveTo(8.5, 44.2);
+    g.quadraticCurveTo(17.5, 43.8, 21.6, 39.6);
+    g.quadraticCurveTo(21.4, 44.5, 17, 46.6);
+    g.quadraticCurveTo(12, 47.5, 8.5, 46.2);
+    g.closePath();
+    const tg = g.createLinearGradient(9, 44, 21, 44);
+    tg.addColorStop(0, '#ff3a3a'); tg.addColorStop(0.45, '#d3161c'); tg.addColorStop(1, '#6d080c');
+    g.fillStyle = tg; g.fill();
+    g.strokeStyle = 'rgba(40,0,0,0.8)'; g.lineWidth = 0.8; g.stroke();
+    g.fillStyle = 'rgba(255,200,200,0.75)';
+    rr(11, 45.2, 5.5, 0.9, 0.45); g.fill();
+    g.restore();
+  }
+  const cg = g.createLinearGradient(-9, 0, 9, 0);
+  cg.addColorStop(0, 'rgba(120,10,14,0.9)');
+  cg.addColorStop(0.5, 'rgba(255,70,70,0.95)');
+  cg.addColorStop(1, 'rgba(120,10,14,0.9)');
+  g.fillStyle = cg;
+  rr(-8, 45.6, 16, 1.5, 0.75); g.fill();
+
+  /* --- контур кузова --- */
+  bodyPath();
+  g.strokeStyle = 'rgba(0,0,0,0.55)'; g.lineWidth = 1.1; g.stroke();
+
+  return cv;
+}
+
+function getCarSprite(color, accent, styleName = 'gt') {
+  const key = styleName + '|' + color + '|' + accent;
+  if (!CAR_SPRITES[key]) CAR_SPRITES[key] = makeCarSprite(color, accent, styleName);
+  return CAR_SPRITES[key];
+}
+
+/* ==================== АЛЬТЕРНАТИВНЫЕ ТИПЫ КУЗОВОВ ==================== */
+// Каждая машина — свой тип: гиперкар, маскл-кар, формула, родстер, ралли.
+const CAR_STYLE_VARIANTS = {
+  hyper: {
+    body: [[0,-54],[11,-53],[19,-47],[23,-36],[22,-18],[24,2],[29,26],[26,45],[20,50],[0,51]],
+    wheels: [
+      { x:-26.5, y:-30, w:10.5, h:22, r:3 },
+      { x: 26.5, y:-30, w:10.5, h:22, r:3 },
+      { x:-28,   y: 28, w:12,   h:24, r:3.4 },
+      { x: 28,   y: 28, w:12,   h:24, r:3.4 }
+    ],
+    cabin: { type:'coupe', sideFront:-17, sideRear:12, outer:22.4, inner:13.4, roofFront:-9, roofRear:8, roofW:13.4, roofRadius:6,
+             windFront:-21, windRear:-8.3, windOuter:16, rearFront:8.5, rearRear:19.5, rearOuter:17.2 },
+    wing:'giant', stripe:'dual', stripeWidth:2.2, light:'led', lightX:15, lightY:-46, tail:'bar',
+    diffuser:true, mirrors:true, doorSeams:true, engineVents:true, centerSpine:true, exhaust:'center'
+  },
+  muscle: {
+    body: [[0,-52],[20,-51],[26,-45],[27,-30],[26,-10],[27,13],[28,33],[24,46],[0,49]],
+    wheels: [
+      { x:-25, y:-31, w:10,   h:22, r:3 },
+      { x: 25, y:-31, w:10,   h:22, r:3 },
+      { x:-27, y: 27, w:11.5, h:24, r:3.4 },
+      { x: 27, y: 27, w:11.5, h:24, r:3.4 }
+    ],
+    cabin: { type:'coupe', sideFront:-12, sideRear:20, outer:24.8, inner:14.8, roofFront:-2, roofRear:16, roofW:14.8, roofRadius:4.5,
+             windFront:-15.5, windRear:-1.4, windOuter:16.8, rearFront:16.4, rearRear:26.4, rearOuter:18.2 },
+    wing:'duck', stripe:'single', stripeWidth:7.5, light:'quad', lightX:16, lightY:-46, tail:'triple',
+    diffuser:true, mirrors:true, doorSeams:true, hoodScoop:true, sideExhaust:true, exhaust:'quad'
+  },
+  formula: {
+    body: [[0,-53],[6,-51],[9,-42],[8,-20],[10,0],[9,30],[6,43],[0,46]],
+    wheels: [
+      { x:-25.5, y:-30, w:11, h:20, r:3, open:true },
+      { x: 25.5, y:-30, w:11, h:20, r:3, open:true },
+      { x:-27,   y: 27, w:13, h:23, r:3.4, open:true },
+      { x: 27,   y: 27, w:13, h:23, r:3.4, open:true }
+    ],
+    cabin: { type:'formula', cockpitFront:-5, cockpitRear:18, cockpitW:6.4 },
+    wing:'formula', stripe:'none', light:'tiny', lightX:7.5, lightY:-45, tail:'small',
+    diffuser:true, mirrors:true, suspension:true, sidePods:true, engineVents:true, exhaust:'center', number:'7'
+  },
+  roadster: {
+    body: [[0,-48],[14,-47],[23,-41],[26,-22],[24,0],[26,20],[22,42],[0,47]],
+    wheels: [
+      { x:-24,   y:-27, w:9.5,  h:20, r:3 },
+      { x: 24,   y:-27, w:9.5,  h:20, r:3 },
+      { x:-25.5, y: 27, w:10.5, h:22, r:3.2 },
+      { x: 25.5, y: 27, w:10.5, h:22, r:3.2 }
+    ],
+    cabin: { type:'open', cockpitFront:-7, cockpitRear:24, cockpitW:14.2, seatY:8, rollbarY:23, windFront:-16, windRear:-9.5, windW:19.5 },
+    wing:'lip', stripe:'dual', stripeWidth:2.5, light:'round', lightX:14, lightY:-44, tail:'round',
+    diffuser:true, mirrors:true, doorSeams:true, exhaust:'twin'
+  },
+  rally: {
+    body: [[0,-46],[18,-45],[24,-39],[25,-12],[24,16],[25,32],[22,43],[0,45]],
+    wheels: [
+      { x:-24, y:-28, w:10, h:21, r:3 },
+      { x: 24, y:-28, w:10, h:21, r:3 },
+      { x:-25, y: 26, w:11, h:23, r:3.2 },
+      { x: 25, y: 26, w:11, h:23, r:3.2 }
+    ],
+    cabin: { type:'coupe', sideFront:-20, sideRear:28, outer:23.4, inner:15.2, roofFront:-9, roofRear:24, roofW:15.2, roofRadius:5,
+             windFront:-23, windRear:-8.3, windOuter:16.6, rearFront:24.5, rearRear:35.5, rearOuter:20 },
+    wing:'rally', stripe:'offset', stripeWidth:4.5, light:'fog', lightX:15.5, lightY:-43, tail:'vertical',
+    diffuser:true, mirrors:true, doorSeams:true, mudflaps:true, roofScoop:true, roofRack:true, exhaust:'twin'
+  }
+};
+
+function makeVariantSprite(color, accent, styleName) {
+  const cfg = CAR_STYLE_VARIANTS[styleName];
+  const cv = document.createElement('canvas');
+  cv.width = Math.ceil(CAR_SPR_W * CAR_SPR_SCALE);
+  cv.height = Math.ceil(CAR_SPR_H * CAR_SPR_SCALE);
+  const g = cv.getContext('2d');
+  g.scale(CAR_SPR_SCALE, CAR_SPR_SCALE);
+  g.translate(CAR_SPR_W / 2, CAR_SPR_H / 2);
+  g.lineJoin = 'round';
+  g.lineCap = 'round';
+
+  const rr = (x, y, w, h, r) => {
+    r = Math.min(r, Math.abs(w) / 2, Math.abs(h) / 2);
+    g.beginPath();
+    g.moveTo(x + r, y);
+    g.arcTo(x + w, y, x + w, y + h, r);
+    g.arcTo(x + w, y + h, x, y + h, r);
+    g.arcTo(x, y + h, x, y, r);
+    g.arcTo(x, y, x + w, y, r);
+    g.closePath();
+  };
+  const poly = (pts) => {
+    g.beginPath();
+    pts.forEach((p, i) => i ? g.lineTo(p[0], p[1]) : g.moveTo(p[0], p[1]));
+    g.closePath();
+  };
+  const smoothClosed = (pts) => {
+    const n = pts.length;
+    g.beginPath();
+    g.moveTo(pts[0][0], pts[0][1]);
+    for (let i = 0; i < n; i++) {
+      const p0 = pts[(i - 1 + n) % n], p1 = pts[i], p2 = pts[(i + 1) % n], p3 = pts[(i + 2) % n];
+      g.bezierCurveTo(
+        p1[0] + (p2[0] - p0[0]) / 6, p1[1] + (p2[1] - p0[1]) / 6,
+        p2[0] - (p3[0] - p1[0]) / 6, p2[1] - (p3[1] - p1[1]) / 6,
+        p2[0], p2[1]
+      );
+    }
+    g.closePath();
+  };
+  const bodyPath = () => {
+    const pts = cfg.body.concat(cfg.body.slice(1, -1).reverse().map(p => [-p[0], p[1]]));
+    smoothClosed(pts);
+  };
+
+  const pMin = cfg.body[0][1];
+  const pMax = cfg.body[cfg.body.length - 1][1];
+  const c = cfg.cabin;
+  const glass = (x0, y0, x1, y1) => {
+    const gr = g.createLinearGradient(x0, y0, x1, y1);
+    gr.addColorStop(0, '#c6e4f7');
+    gr.addColorStop(0.22, '#628eb0');
+    gr.addColorStop(0.55, '#1d3549');
+    gr.addColorStop(1, '#08111a');
+    return gr;
+  };
+  const stripeBands = () => {
+    if (cfg.stripe === 'single') return [[0, cfg.stripeWidth || 7]];
+    if (cfg.stripe === 'offset') return [[8.5, cfg.stripeWidth || 4.5], [-13.5, 2.2]];
+    if (cfg.stripe === 'dual') return [[-4.1, cfg.stripeWidth || 2.7], [4.1, cfg.stripeWidth || 2.7]];
+    return [];
+  };
+  const stripeFill = (cx, bw, y0, y1) => {
+    const sg = g.createLinearGradient(cx - bw / 2, 0, cx + bw / 2, 0);
+    sg.addColorStop(0, shade(accent, 0.45, 0.92));
+    sg.addColorStop(0.5, shade(accent, 0.10, 0.95));
+    sg.addColorStop(1, shade(accent, -0.30, 0.92));
+    g.fillStyle = sg;
+    g.fillRect(cx - bw / 2, y0, bw, y1 - y0);
+  };
+
+  /* --- кабины --- */
+  function drawClosedCabin(cc) {
+    const midY = (cc.sideFront + cc.sideRear) / 2;
+
+    // боковые стёкла
+    for (const s of [-1, 1]) {
+      g.beginPath();
+      g.moveTo(s * cc.outer, cc.sideFront);
+      g.quadraticCurveTo(s * (cc.outer + 1.6), midY, s * cc.outer, cc.sideRear);
+      g.quadraticCurveTo(s * (cc.outer - 1.6), cc.sideRear - 1.4, s * cc.inner, cc.roofRear);
+      g.lineTo(s * cc.inner, cc.roofFront);
+      g.quadraticCurveTo(s * (cc.inner + 0.8), cc.sideFront + 1.6, s * cc.outer, cc.sideFront);
+      g.closePath();
+      g.fillStyle = glass(s * cc.outer, cc.sideFront, s * cc.inner, cc.sideRear);
+      g.fill();
+      g.save(); g.clip();
+      g.fillStyle = 'rgba(255,255,255,0.16)';
+      poly([[s * (cc.outer + 2), cc.sideFront - 4], [s * (cc.outer - 4), cc.sideFront - 4],
+            [s * (cc.inner - 1), cc.sideRear + 4], [s * (cc.inner + 5), cc.sideRear + 4]]);
+      g.fill();
+      g.restore();
+      g.strokeStyle = 'rgba(0,0,0,0.62)'; g.lineWidth = 0.9; g.stroke();
+    }
+
+    // лобовое стекло
+    g.beginPath();
+    g.moveTo(-cc.windOuter, cc.windFront);
+    g.quadraticCurveTo(0, cc.windFront - 3.2, cc.windOuter, cc.windFront);
+    g.lineTo(cc.inner, cc.windRear);
+    g.quadraticCurveTo(0, cc.windRear + 1.6, -cc.inner, cc.windRear);
+    g.closePath();
+    g.fillStyle = glass(0, cc.windFront, 0, cc.windRear);
+    g.fill();
+    g.save(); g.clip();
+    g.fillStyle = 'rgba(255,255,255,0.20)';
+    poly([[-cc.windOuter * 0.8, cc.windFront - 3], [-cc.windOuter * 0.4, cc.windFront - 3],
+          [-cc.inner * 0.7, cc.windRear + 2], [-cc.windOuter * 1.1, cc.windRear + 2]]);
+    g.fill();
+    g.restore();
+    g.strokeStyle = 'rgba(0,0,0,0.62)'; g.lineWidth = 1; g.stroke();
+
+    // крыша
+    rr(-cc.roofW, cc.roofFront, cc.roofW * 2, cc.roofRear - cc.roofFront, cc.roofRadius || 5);
+    const rg = g.createLinearGradient(-cc.roofW, cc.roofFront, cc.roofW, cc.roofRear);
+    rg.addColorStop(0, shade(color, 0.28));
+    rg.addColorStop(0.4, shade(color, -0.06));
+    rg.addColorStop(1, shade(color, -0.58));
+    g.fillStyle = rg; g.fill();
+    g.save(); g.clip();
+    const rgl = g.createRadialGradient(-cc.roofW * 0.35, cc.roofFront + 3, 1, -cc.roofW * 0.35, cc.roofFront + 3, cc.roofW * 1.5);
+    rgl.addColorStop(0, 'rgba(255,255,255,0.32)');
+    rgl.addColorStop(1, 'rgba(255,255,255,0)');
+    g.fillStyle = rgl;
+    g.fillRect(-cc.roofW - 2, cc.roofFront - 2, cc.roofW * 2 + 4, cc.roofRear - cc.roofFront + 4);
+    for (const [bx, bw] of stripeBands()) stripeFill(bx, bw, cc.roofFront, cc.roofRear);
+    g.restore();
+    g.strokeStyle = 'rgba(0,0,0,0.62)'; g.lineWidth = 1; g.stroke();
+
+    // багажник на крыше / воздухозаборник (ралли)
+    if (cfg.roofRack) {
+      g.strokeStyle = shade(accent, 0.25, 0.75);
+      g.lineWidth = 1.2;
+      for (const s of [-1, 1]) {
+        g.beginPath(); g.moveTo(s * (cc.roofW - 1.5), cc.roofFront + 2);
+        g.lineTo(s * (cc.roofW - 1.5), cc.roofRear - 2); g.stroke();
+      }
+      for (const yy of [cc.roofFront + 6, cc.roofRear - 6]) {
+        g.beginPath(); g.moveTo(-cc.roofW + 1.5, yy); g.lineTo(cc.roofW - 1.5, yy); g.stroke();
+      }
+    }
+    if (cfg.roofScoop) {
+      const y = cc.roofFront + 3;
+      poly([[-5.2, y], [5.2, y], [4, y + 8], [-4, y + 8]]);
+      const sg = g.createLinearGradient(0, y, 0, y + 8);
+      sg.addColorStop(0, 'rgba(8,10,13,0.85)');
+      sg.addColorStop(1, 'rgba(34,38,45,0.95)');
+      g.fillStyle = sg; g.fill();
+      g.strokeStyle = shade(accent, 0.15, 0.8); g.lineWidth = 0.8; g.stroke();
+      g.fillStyle = '#050607';
+      rr(-3.2, y + 2, 6.4, 2, 1); g.fill();
+    }
+
+    // заднее стекло
+    g.beginPath();
+    g.moveTo(-cc.inner, cc.rearFront);
+    g.quadraticCurveTo(0, cc.rearFront + 2, cc.inner, cc.rearFront);
+    g.lineTo(cc.rearOuter, cc.rearRear);
+    g.quadraticCurveTo(0, cc.rearRear + 3, -cc.rearOuter, cc.rearRear);
+    g.closePath();
+    g.fillStyle = glass(0, cc.rearRear, 0, cc.rearFront);
+    g.fill();
+    g.save(); g.clip();
+    g.fillStyle = 'rgba(255,255,255,0.14)';
+    poly([[-cc.inner + 1, cc.rearFront - 2], [-cc.inner + 6, cc.rearFront - 2],
+          [-cc.rearOuter + 4, cc.rearRear + 3], [-cc.rearOuter + 9, cc.rearRear + 3]]);
+    g.fill();
+    g.restore();
+    g.strokeStyle = 'rgba(0,0,0,0.62)'; g.lineWidth = 1; g.stroke();
+  }
+
+  function drawOpenCabin(cc) {
+    // колодец кабины
+    rr(-cc.cockpitW, cc.cockpitFront, cc.cockpitW * 2, cc.cockpitRear - cc.cockpitFront, 6);
+    const cg = g.createLinearGradient(0, cc.cockpitFront, 0, cc.cockpitRear);
+    cg.addColorStop(0, '#0b0c10');
+    cg.addColorStop(0.5, '#1c1e25');
+    cg.addColorStop(1, '#0a0b0f');
+    g.fillStyle = cg; g.fill();
+    g.strokeStyle = 'rgba(0,0,0,0.7)'; g.lineWidth = 1; g.stroke();
+
+    // сиденья
+    for (const s of [-1, 1]) {
+      const sx = s * 6.6;
+      rr(sx - 4.4, cc.seatY - 7, 8.8, 15, 3.2);
+      const seat = g.createLinearGradient(sx - 4, cc.seatY - 7, sx + 4, cc.seatY + 8);
+      seat.addColorStop(0, '#24262e');
+      seat.addColorStop(0.55, '#121319');
+      seat.addColorStop(1, '#0a0b0f');
+      g.fillStyle = seat; g.fill();
+      g.strokeStyle = shade(accent, 0.1, 0.6); g.lineWidth = 0.7; g.stroke();
+      rr(sx - 3.2, cc.seatY + 3, 6.4, 5.2, 2.2);
+      g.fillStyle = '#0e0f14'; g.fill();
+      g.strokeStyle = 'rgba(255,255,255,0.10)'; g.stroke();
+    }
+
+    // лобовое стекло
+    g.beginPath();
+    g.moveTo(-cc.windW, cc.windFront);
+    g.quadraticCurveTo(0, cc.windFront - 2.5, cc.windW, cc.windFront);
+    g.lineTo(cc.windW - 1.8, cc.windRear);
+    g.quadraticCurveTo(0, cc.windRear + 1.2, -(cc.windW - 1.8), cc.windRear);
+    g.closePath();
+    g.fillStyle = glass(0, cc.windFront, 0, cc.windRear);
+    g.fill();
+    g.strokeStyle = 'rgba(0,0,0,0.7)'; g.lineWidth = 1; g.stroke();
+    g.strokeStyle = 'rgba(220,240,255,0.45)'; g.lineWidth = 0.7;
+    g.beginPath(); g.moveTo(-cc.windW + 1.5, cc.windFront + 0.8); g.lineTo(cc.windW - 1.5, cc.windFront + 0.8); g.stroke();
+
+    // дуга безопасности
+    const rb = g.createLinearGradient(-16, 0, 16, 0);
+    rb.addColorStop(0, '#59616c');
+    rb.addColorStop(0.5, '#d5dce6');
+    rb.addColorStop(1, '#4c545f');
+    rr(-15.5, cc.rollbarY, 31, 2.6, 1.3);
+    g.fillStyle = rb; g.fill();
+    g.strokeStyle = 'rgba(0,0,0,0.65)'; g.lineWidth = 0.8; g.stroke();
+    for (const s of [-1, 1]) {
+      rr(s * 13.5 - 1.1, cc.rollbarY, 2.2, 5, 1);
+      g.fillStyle = '#20242b'; g.fill();
+    }
+  }
+
+  function drawFormulaCockpit(cc) {
+    rr(-cc.cockpitW, cc.cockpitFront, cc.cockpitW * 2, cc.cockpitRear - cc.cockpitFront, 6);
+    const cg = g.createLinearGradient(0, cc.cockpitFront, 0, cc.cockpitRear);
+    cg.addColorStop(0, '#0a0b0f');
+    cg.addColorStop(0.55, '#1b1d24');
+    cg.addColorStop(1, '#08090c');
+    g.fillStyle = cg; g.fill();
+    g.strokeStyle = shade(accent, 0.1, 0.85); g.lineWidth = 0.9; g.stroke();
+
+    // шлем пилота
+    const hy = cc.cockpitFront + 8;
+    const hg = g.createRadialGradient(-1.5, hy - 1.5, 0.5, 0, hy, 4.4);
+    hg.addColorStop(0, shade(accent, 0.7));
+    hg.addColorStop(0.6, shade(accent, 0.15));
+    hg.addColorStop(1, shade(accent, -0.45));
+    g.fillStyle = hg;
+    g.beginPath(); g.arc(0, hy, 4.3, 0, Math.PI * 2); g.fill();
+    g.strokeStyle = 'rgba(0,0,0,0.5)'; g.lineWidth = 0.8; g.stroke();
+    g.fillStyle = 'rgba(8,14,22,0.9)';
+    g.beginPath(); g.ellipse(0, hy - 1.3, 3.1, 1.4, 0, Math.PI, Math.PI * 2); g.fill();
+
+    // подголовник
+    rr(-3.2, hy + 4, 6.4, 4, 2);
+    g.fillStyle = '#101218'; g.fill();
+    g.strokeStyle = 'rgba(255,255,255,0.12)'; g.lineWidth = 0.6; g.stroke();
+
+    // обтекатель / аэроэкран
+    rr(-5.2, cc.cockpitFront - 2.6, 10.4, 2, 1);
+    g.fillStyle = 'rgba(190,220,240,0.35)'; g.fill();
+    g.strokeStyle = 'rgba(0,0,0,0.6)'; g.lineWidth = 0.7; g.stroke();
+  }
+
+  /* --- подвеска, понтоны, колёса --- */
+  if (cfg.suspension) {
+    g.strokeStyle = '#3a3f48';
+    g.lineWidth = 1.5;
+    for (const w of cfg.wheels) {
+      const innerX = w.x > 0 ? 4 : -4;
+      g.beginPath(); g.moveTo(innerX, w.y - 5); g.lineTo(w.x, w.y - 4); g.stroke();
+      g.beginPath(); g.moveTo(innerX, w.y + 5); g.lineTo(w.x, w.y + 4); g.stroke();
+    }
+  }
+  if (cfg.sidePods) {
+    for (const s of [-1, 1]) {
+      const x = s > 0 ? 7.5 : -24;
+      rr(x, -4, 16.5, 31, 6);
+      const pg = g.createLinearGradient(x, -4, x + 16.5, 31);
+      pg.addColorStop(0, shade(color, 0.16));
+      pg.addColorStop(0.55, shade(color, -0.22));
+      pg.addColorStop(1, shade(color, -0.55));
+      g.fillStyle = pg; g.fill();
+      g.strokeStyle = 'rgba(0,0,0,0.55)'; g.lineWidth = 0.9; g.stroke();
+      rr(s > 0 ? 9.5 : -21.5, -3.2, 12, 4.6, 2.3);
+      g.fillStyle = '#090b0f'; g.fill();
+      g.strokeStyle = shade(accent, 0.1, 0.7); g.lineWidth = 0.7; g.stroke();
+    }
+  }
+  const tire = (w) => {
+    const { x, y, w: tw, h: th } = w;
+    rr(x - tw / 2, y - th / 2, tw, th, w.r || 3);
+    const tg = g.createLinearGradient(x - tw / 2, 0, x + tw / 2, 0);
+    tg.addColorStop(0, '#040405');
+    tg.addColorStop(0.5, '#1c1e23');
+    tg.addColorStop(1, '#070708');
+    g.fillStyle = tg; g.fill();
+    g.strokeStyle = 'rgba(255,255,255,0.08)'; g.lineWidth = 0.7;
+    for (let ty = y - th / 2 + 3; ty < y + th / 2 - 1; ty += 2.8) {
+      g.beginPath(); g.moveTo(x - tw / 2 + 1.2, ty); g.lineTo(x + tw / 2 - 1.2, ty + 0.7); g.stroke();
+    }
+    if (w.open) {
+      const hg = g.createRadialGradient(x - 0.8, y - 0.8, 0.4, x, y, 3.2);
+      hg.addColorStop(0, '#e6ebf2');
+      hg.addColorStop(0.45, '#8e98a5');
+      hg.addColorStop(1, '#2a2e35');
+      g.fillStyle = hg;
+      g.beginPath(); g.arc(x, y, 3, 0, Math.PI * 2); g.fill();
+      g.strokeStyle = '#11141a'; g.lineWidth = 0.8;
+      for (let k = 0; k < 5; k++) {
+        const a = k / 5 * Math.PI * 2;
+        g.beginPath(); g.moveTo(x, y); g.lineTo(x + Math.cos(a) * 2.6, y + Math.sin(a) * 2.6); g.stroke();
+      }
+      g.fillStyle = '#d7dde5';
+      g.beginPath(); g.arc(x, y, 0.9, 0, Math.PI * 2); g.fill();
+    }
+  };
+  for (const w of cfg.wheels) tire(w);
+
+  /* --- кузов --- */
+  bodyPath();
+  const paint = g.createLinearGradient(-30, pMin, 30, pMax);
+  paint.addColorStop(0, shade(color, 0.5));
+  paint.addColorStop(0.18, shade(color, 0.2));
+  paint.addColorStop(0.42, color);
+  paint.addColorStop(0.7, shade(color, -0.3));
+  paint.addColorStop(1, shade(color, -0.6));
+  g.fillStyle = paint; g.fill();
+
+  g.save();
+  bodyPath(); g.clip();
+
+  // блик лака
+  const sheen = g.createLinearGradient(-30, 0, 30, 0);
+  sheen.addColorStop(0, 'rgba(255,255,255,0)');
+  sheen.addColorStop(0.2, 'rgba(255,255,255,0.30)');
+  sheen.addColorStop(0.34, 'rgba(255,255,255,0.05)');
+  sheen.addColorStop(0.68, 'rgba(0,0,0,0.10)');
+  sheen.addColorStop(1, 'rgba(0,0,0,0.42)');
+  g.fillStyle = sheen;
+  g.fillRect(-36, pMin - 6, 72, pMax - pMin + 12);
+
+  // затемнение носа и кормы
+  const frontShade = g.createLinearGradient(0, pMin, 0, pMin + 18);
+  frontShade.addColorStop(0, 'rgba(0,0,0,0.34)');
+  frontShade.addColorStop(1, 'rgba(0,0,0,0)');
+  g.fillStyle = frontShade;
+  g.fillRect(-36, pMin - 6, 72, 20);
+  const rearShade = g.createLinearGradient(0, pMax - 16, 0, pMax);
+  rearShade.addColorStop(0, 'rgba(0,0,0,0)');
+  rearShade.addColorStop(1, 'rgba(0,0,0,0.42)');
+  g.fillStyle = rearShade;
+  g.fillRect(-36, pMax - 18, 72, 20);
+
+  // полосы ливреи
+  for (const [bx, bw] of stripeBands()) stripeFill(bx, bw, pMin - 6, pMax + 6);
+
+  // расшивка дверей и ручки
+  if (cfg.doorSeams && c && c.type !== 'formula') {
+    g.strokeStyle = 'rgba(0,0,0,0.28)';
+    g.lineWidth = 0.85;
+    for (const s of [-1, 1]) {
+      g.beginPath();
+      g.moveTo(s * (c.outer - 1.2), c.sideFront);
+      g.lineTo(s * (c.outer + 0.6), c.sideFront + 2);
+      g.stroke();
+      g.beginPath();
+      g.moveTo(s * (c.outer - 1.2), c.sideRear);
+      g.lineTo(s * (c.outer + 0.6), c.sideRear + 2);
+      g.stroke();
+      g.fillStyle = 'rgba(0,0,0,0.45)';
+      rr(s * (c.outer - 3.6) - 1.6, (c.sideFront + c.sideRear) / 2, 3.2, 1.5, 0.75);
+      g.fill();
+    }
+  }
+
+  // воздухозаборник на капоте (маскл)
+  if (cfg.hoodScoop) {
+    const y = c.windFront - 16;
+    poly([[-7.2, y], [7.2, y], [5.4, y + 11.5], [-5.4, y + 11.5]]);
+    const hg = g.createLinearGradient(0, y, 0, y + 11.5);
+    hg.addColorStop(0, 'rgba(10,12,16,0.5)');
+    hg.addColorStop(0.3, 'rgba(6,8,10,0.9)');
+    hg.addColorStop(1, 'rgba(30,34,40,0.95)');
+    g.fillStyle = hg; g.fill();
+    g.strokeStyle = shade(accent, 0.1, 0.8); g.lineWidth = 0.8; g.stroke();
+    rr(-4.4, y + 2.2, 8.8, 2.1, 1);
+    g.fillStyle = '#050607'; g.fill();
+  }
+
+  // жабры на двигателе (гиперкар, формула)
+  if (cfg.engineVents) {
+    g.fillStyle = 'rgba(0,0,0,0.46)';
+    const y0 = c.rearRear + 2;
+    for (let i = 0; i < 5; i++) {
+      rr(-6.5, y0 + i * 4, 13, 1.6, 0.8); g.fill();
+    }
+    g.strokeStyle = 'rgba(255,255,255,0.10)'; g.lineWidth = 0.6;
+    for (let i = 0; i < 5; i++) {
+      g.beginPath(); g.moveTo(-6.5, y0 + i * 4 + 1.8); g.lineTo(6.5, y0 + i * 4 + 1.8); g.stroke();
+    }
+  }
+
+  // центральное ребро (гиперкар)
+  if (cfg.centerSpine) {
+    g.strokeStyle = shade(accent, 0.05, 0.55);
+    g.lineWidth = 1;
+    g.beginPath();
+    g.moveTo(0, pMin + 4);
+    g.quadraticCurveTo(1.2, -30, 0, c.windFront - 1);
+    g.stroke();
+  }
+
+  // боковой выхлоп (маскл)
+  if (cfg.sideExhaust) {
+    for (const s of [-1, 1]) {
+      rr(s > 0 ? 24.2 : -26.6, 33, 2.4, 5.5, 1.1);
+      g.fillStyle = '#181b20'; g.fill();
+      g.strokeStyle = 'rgba(180,190,205,0.5)'; g.lineWidth = 0.7; g.stroke();
+    }
+  }
+
+  // номер на носу (формула)
+  if (cfg.number) {
+    g.fillStyle = 'rgba(255,255,255,0.92)';
+    g.beginPath(); g.arc(0, -31, 5.4, 0, Math.PI * 2); g.fill();
+    g.fillStyle = '#141720';
+    g.font = 'bold 6px Arial';
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    g.fillText(cfg.number, 0, -30.7);
+  }
+
+  g.restore();
+
+  /* --- кабина, зеркала, крылья, оптика --- */
+  if (c.type === 'open') drawOpenCabin(c);
+  else if (c.type === 'formula') drawFormulaCockpit(c);
+  else drawClosedCabin(c);
+
+  // зеркала
+  if (cfg.mirrors) {
+    if (c.type === 'formula') {
+      for (const s of [-1, 1]) {
+        const x = s > 0 ? c.cockpitW + 2.2 : -(c.cockpitW + 5.4);
+        rr(x, c.cockpitFront + 1, 3.2, 2.6, 1.2);
+        g.fillStyle = shade(color, -0.1); g.fill();
+        g.strokeStyle = 'rgba(0,0,0,0.6)'; g.lineWidth = 0.6; g.stroke();
+      }
+    } else if (c.type === 'open') {
+      for (const s of [-1, 1]) {
+        const x = s > 0 ? c.windW + 0.3 : -c.windW - 4.7;
+        rr(x, c.windRear - 0.5, 4.4, 3.8, 2);
+        g.fillStyle = shade(color, -0.1); g.fill();
+        g.strokeStyle = 'rgba(0,0,0,0.55)'; g.lineWidth = 0.7; g.stroke();
+        g.fillStyle = 'rgba(150,200,235,0.5)';
+        rr(s > 0 ? x + 1.9 : x + 0.8, c.windRear + 0.2, 1.9, 2.5, 0.8); g.fill();
+      }
+    } else {
+      for (const s of [-1, 1]) {
+        const x = s > 0 ? c.outer + 1.2 : -c.outer - 5.6;
+        rr(x, c.sideFront - 1.5, 4.4, 4.2, 2);
+        g.fillStyle = shade(color, -0.1); g.fill();
+        g.strokeStyle = 'rgba(0,0,0,0.55)'; g.lineWidth = 0.7; g.stroke();
+        g.fillStyle = 'rgba(150,200,235,0.5)';
+        rr(s > 0 ? x + 1.9 : x + 0.7, c.sideFront - 0.8, 1.9, 2.8, 0.8); g.fill();
+      }
+    }
+  }
+
+  // антикрылья
+  if (cfg.wing === 'gt' || cfg.wing === 'giant') {
+    const wide = cfg.wing === 'giant';
+    const bars = wide ? [[30, 5.5], [41, 6.5]] : [[34.5, 6]];
+    const width = wide ? 58 : 50;
+    g.fillStyle = '#111317';
+    for (const s of [-1, 1]) {
+      rr(s * width * 0.2 - 1.7, 29, 3.4, wide ? 17 : 11, 1.2);
+      g.fill();
+    }
+    for (const [by, bh] of bars) {
+      const wg = g.createLinearGradient(0, by, 0, by + bh);
+      wg.addColorStop(0, '#3b414b');
+      wg.addColorStop(0.35, '#1b1e23');
+      wg.addColorStop(1, '#08090b');
+      rr(-width / 2, by, width, bh, 2.6);
+      g.fillStyle = wg; g.fill();
+      g.strokeStyle = 'rgba(255,255,255,0.28)'; g.lineWidth = 0.7;
+      g.beginPath(); g.moveTo(-width / 2 + 2, by + 0.9); g.lineTo(width / 2 - 2, by + 0.9); g.stroke();
+      g.strokeStyle = 'rgba(0,0,0,0.7)'; g.lineWidth = 0.9;
+      rr(-width / 2, by, width, bh, 2.6); g.stroke();
+      for (const s of [-1, 1]) {
+        const ex = s > 0 ? width / 2 - 1.4 : -width / 2 - 2.2;
+        rr(ex, by - 2.2, 3.6, bh + 4.4, 1.4);
+        g.fillStyle = '#0d0f12'; g.fill();
+        g.strokeStyle = 'rgba(0,0,0,0.7)'; g.lineWidth = 0.7; g.stroke();
+        g.fillStyle = shade(accent, 0.1, 0.9);
+        g.fillRect(ex + 0.25, by - 1.1, 3.1, 1.1);
+      }
+    }
+  } else if (cfg.wing === 'duck') {
+    g.fillStyle = '#14171c';
+    for (const s of [-1, 1]) { rr(s * 9 - 1.4, 37, 2.8, 5, 1); g.fill(); }
+    const wg = g.createLinearGradient(0, 41.5, 0, 44.8);
+    wg.addColorStop(0, '#353a43');
+    wg.addColorStop(1, '#0b0d10');
+    rr(-22, 41.5, 44, 3.3, 1.6);
+    g.fillStyle = wg; g.fill();
+    g.strokeStyle = 'rgba(255,255,255,0.24)'; g.lineWidth = 0.6;
+    g.beginPath(); g.moveTo(-20, 42.2); g.lineTo(20, 42.2); g.stroke();
+    g.strokeStyle = 'rgba(0,0,0,0.7)'; g.lineWidth = 0.8;
+    rr(-22, 41.5, 44, 3.3, 1.6); g.stroke();
+  } else if (cfg.wing === 'lip') {
+    rr(-19, 42.5, 38, 2.8, 1.4);
+    const lg = g.createLinearGradient(0, 42.5, 0, 45.3);
+    lg.addColorStop(0, shade(accent, 0.2, 0.9));
+    lg.addColorStop(1, 'rgba(10,12,16,0.95)');
+    g.fillStyle = lg; g.fill();
+    g.strokeStyle = 'rgba(0,0,0,0.65)'; g.lineWidth = 0.7; g.stroke();
+  } else if (cfg.wing === 'rally') {
+    // спойлер на крыше
+    const ry = c.roofRear - 2;
+    rr(-21, ry, 42, 3.2, 1.5);
+    g.fillStyle = '#0d0f12'; g.fill();
+    g.fillStyle = shade(accent, 0.15, 0.9);
+    g.fillRect(-19, ry + 0.9, 38, 1);
+    g.strokeStyle = 'rgba(0,0,0,0.7)'; g.lineWidth = 0.7;
+    rr(-21, ry, 42, 3.2, 1.5); g.stroke();
+    // задний козырек
+    rr(-17, 42.2, 34, 2.6, 1.2);
+    g.fillStyle = '#101317'; g.fill();
+    g.strokeStyle = 'rgba(255,255,255,0.2)'; g.lineWidth = 0.6; g.stroke();
+  } else if (cfg.wing === 'formula') {
+    // переднее крыло
+    const fw = 62, fy = -51.5;
+    rr(-1.6, -50, 3.2, 7, 1);
+    g.fillStyle = '#181b21'; g.fill();
+    rr(-fw / 2, fy, fw, 3.4, 1.5);
+    const fg = g.createLinearGradient(0, fy, 0, fy + 3.4);
+    fg.addColorStop(0, '#3a404a');
+    fg.addColorStop(1, '#0a0c0f');
+    g.fillStyle = fg; g.fill();
+    g.strokeStyle = 'rgba(0,0,0,0.7)'; g.lineWidth = 0.7; g.stroke();
+    g.fillStyle = shade(accent, 0.1, 0.95);
+    g.fillRect(-fw / 2 + 2, fy + 0.6, fw - 4, 1);
+    for (const s of [-1, 1]) {
+      rr(s > 0 ? fw / 2 - 2.4 : -fw / 2 - 1.6, fy - 2.2, 2.8, 7.6, 1.2);
+      g.fillStyle = '#0d0f12'; g.fill();
+      g.strokeStyle = 'rgba(0,0,0,0.7)'; g.lineWidth = 0.6; g.stroke();
+    }
+    // заднее крыло
+    const rw = 58, ryy = 39;
+    g.fillStyle = '#111317';
+    for (const s of [-1, 1]) { rr(s * rw * 0.18 - 1.5, 33, 3, 7, 1); g.fill(); }
+    rr(-rw / 2, ryy, rw, 5, 2.4);
+    const rwg = g.createLinearGradient(0, ryy, 0, ryy + 5);
+    rwg.addColorStop(0, '#3d434d');
+    rwg.addColorStop(0.4, '#1b1e24');
+    rwg.addColorStop(1, '#08090b');
+    g.fillStyle = rwg; g.fill();
+    g.fillStyle = shade(accent, 0.1, 0.95);
+    g.fillRect(-rw / 2 + 2, ryy + 1, rw - 4, 1.1);
+    g.strokeStyle = 'rgba(0,0,0,0.7)'; g.lineWidth = 0.8;
+    rr(-rw / 2, ryy, rw, 5, 2.4); g.stroke();
+    for (const s of [-1, 1]) {
+      rr(s > 0 ? rw / 2 - 1.4 : -rw / 2 - 2.2, ryy - 2.4, 3.6, 9.8, 1.4);
+      g.fillStyle = '#0d0f12'; g.fill();
+      g.strokeStyle = 'rgba(0,0,0,0.7)'; g.lineWidth = 0.6; g.stroke();
+    }
+  }
+
+  // брызговики (ралли)
+  if (cfg.mudflaps) {
+    g.fillStyle = '#0a0b0d';
+    for (const s of [-1, 1]) {
+      rr(s * 25 - 2.4, 35.5, 4.8, 8, 1.4); g.fill();
+      g.strokeStyle = 'rgba(255,255,255,0.12)'; g.lineWidth = 0.5; g.stroke();
+    }
+  }
+
+  /* --- оптика --- */
+  const lens = (x, y, r) => {
+    const gr = g.createRadialGradient(x - r * 0.3, y - r * 0.3, 0.2, x, y, r);
+    gr.addColorStop(0, '#ffffff');
+    gr.addColorStop(0.55, '#e9f7ff');
+    gr.addColorStop(1, '#8fc4e8');
+    g.fillStyle = gr;
+    g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.fill();
+    g.strokeStyle = 'rgba(15,25,35,0.75)'; g.lineWidth = 0.8; g.stroke();
+  };
+  const lx = cfg.lightX || 14, ly = cfg.lightY || -44;
+  if (cfg.light === 'led') {
+    for (const s of [-1, 1]) {
+      rr(s * lx - 4.5, ly - 1.1, 9, 2.2, 1.1);
+      const gr = g.createLinearGradient(s * lx - 4.5, 0, s * lx + 4.5, 0);
+      gr.addColorStop(0, 'rgba(150,220,255,0.25)');
+      gr.addColorStop(0.5, '#ffffff');
+      gr.addColorStop(1, 'rgba(150,220,255,0.25)');
+      g.fillStyle = gr; g.fill();
+      g.strokeStyle = 'rgba(15,25,35,0.6)'; g.lineWidth = 0.6; g.stroke();
+      rr(s * lx - 2, ly - 0.3, 4, 0.9, 0.45);
+      g.fillStyle = '#ffffff'; g.fill();
+    }
+  } else if (cfg.light === 'quad') {
+    for (const s of [-1, 1]) {
+      lens(s * (lx - 2.6), ly, 1.6);
+      lens(s * (lx + 3.2), ly + 0.5, 1.5);
+      g.fillStyle = 'rgba(255,190,110,0.9)';
+      g.beginPath(); g.arc(s * (lx + 6.5), ly + 1.2, 0.8, 0, Math.PI * 2); g.fill();
+    }
+  } else if (cfg.light === 'tiny') {
+    for (const s of [-1, 1]) {
+      g.save();
+      g.scale(s, 1);
+      g.beginPath();
+      g.moveTo(lx - 2.8, ly - 1.2);
+      g.lineTo(lx + 2.6, ly);
+      g.lineTo(lx + 2.2, ly + 1.4);
+      g.lineTo(lx - 2.6, ly + 0.6);
+      g.closePath();
+      g.fillStyle = '#eaf8ff'; g.fill();
+      g.strokeStyle = 'rgba(15,25,35,0.75)'; g.lineWidth = 0.6; g.stroke();
+      g.restore();
+    }
+  } else if (cfg.light === 'round') {
+    for (const s of [-1, 1]) lens(s * lx, ly, 2.4);
+  } else if (cfg.light === 'fog') {
+    for (const s of [-1, 1]) {
+      lens(s * lx, ly, 2.5);
+      g.fillStyle = 'rgba(255,196,110,0.9)';
+      g.beginPath(); g.arc(s * (lx - 4.4), ly + 1.2, 1, 0, Math.PI * 2); g.fill();
+    }
+  } else {
+    for (const s of [-1, 1]) {
+      g.save();
+      g.scale(s, 1);
+      g.beginPath();
+      g.moveTo(lx - 4, ly - 1);
+      g.quadraticCurveTo(lx + 3.5, ly - 0.6, lx + 6, ly + 2.4);
+      g.quadraticCurveTo(lx + 3, ly + 3.8, lx + 1, ly + 3);
+      g.quadraticCurveTo(lx - 2.2, ly + 1.6, lx - 4, ly - 1);
+      g.closePath();
+      g.fillStyle = '#eef9ff'; g.fill();
+      g.strokeStyle = 'rgba(15,25,35,0.75)'; g.lineWidth = 0.7; g.stroke();
+      g.restore();
+    }
+  }
+
+  const tailLens = (x, y, w, h) => {
+    rr(x - w / 2, y - h / 2, w, h, Math.min(w, h) * 0.35);
+    const tg = g.createLinearGradient(x - w / 2, 0, x + w / 2, 0);
+    tg.addColorStop(0, '#ff3a3a');
+    tg.addColorStop(0.45, '#d3161c');
+    tg.addColorStop(1, '#6d080c');
+    g.fillStyle = tg; g.fill();
+    g.strokeStyle = 'rgba(40,0,0,0.8)'; g.lineWidth = 0.7; g.stroke();
+    g.fillStyle = 'rgba(255,205,205,0.7)';
+    g.fillRect(x - w / 2 + 1, y - h / 2 + 0.8, w - 2, 0.8);
+  };
+  if (cfg.tail === 'triple') {
+    for (const s of [-1, 1]) {
+      for (let k = 0; k < 3; k++) {
+        const x = s > 0 ? 13.5 + k * 3.6 : -15.3 - k * 3.6;
+        tailLens(x, 43.5, 2.4, 6.5);
+      }
+    }
+  } else if (cfg.tail === 'round') {
+    for (const s of [-1, 1]) {
+      const gr = g.createRadialGradient(s * 15 - 0.6, 43.8, 0.3, s * 15, 44.4, 2.6);
+      gr.addColorStop(0, '#ff8a8a');
+      gr.addColorStop(1, '#a90f14');
+      g.fillStyle = gr;
+      g.beginPath(); g.arc(s * 15, 44.4, 2.6, 0, Math.PI * 2); g.fill();
+      g.strokeStyle = 'rgba(40,0,0,0.8)'; g.lineWidth = 0.6; g.stroke();
+    }
+  } else if (cfg.tail === 'vertical') {
+    for (const s of [-1, 1]) tailLens(s * 15, 44, 4.8, 8.5);
+  } else if (cfg.tail === 'small') {
+    for (const s of [-1, 1]) tailLens(s * 8, 43.5, 4.2, 2.2);
+  } else {
+    for (const s of [-1, 1]) tailLens(s * 15, 43.8, 9, 4);
+    const cg = g.createLinearGradient(-8, 0, 8, 0);
+    cg.addColorStop(0, 'rgba(120,10,14,0.9)');
+    cg.addColorStop(0.5, 'rgba(255,70,70,0.95)');
+    cg.addColorStop(1, 'rgba(120,10,14,0.9)');
+    g.fillStyle = cg;
+    rr(-8, 45.2, 16, 1.4, 0.7); g.fill();
+  }
+
+  // выхлоп
+  if (cfg.exhaust) {
+    const ey = pMax - 2.2;
+    const tip = (x, w = 3, h = 2.4) => {
+      rr(x - w / 2, ey, w, h, w * 0.3);
+      g.fillStyle = '#08090b'; g.fill();
+      g.strokeStyle = 'rgba(170,180,195,0.45)'; g.lineWidth = 0.6; g.stroke();
+      rr(x - w / 2 + 0.5, ey + 0.45, w - 1, h - 1, (w - 1) * 0.3);
+      g.fillStyle = '#2a2e36'; g.fill();
+    };
+    if (cfg.exhaust === 'quad') {
+      for (const x of [-10.5, -4, 4, 10.5]) tip(x);
+    } else if (cfg.exhaust === 'center') {
+      tip(-2.6); tip(2.6);
+    } else {
+      tip(-7.5); tip(7.5);
+    }
+  }
+
+  /* --- контур --- */
+  bodyPath();
+  g.strokeStyle = 'rgba(0,0,0,0.55)';
+  g.lineWidth = 1.1;
+  g.stroke();
+
+  return cv;
+}
+
+/* ==================== МАШИНА ==================== */
+class Car {
+  constructor(x, y, color, accent, name, player=false, bot=false, aggression=1.0, style='gt') {
+    this.x = x; this.y = y;
+    this.angle = Math.PI/2;
+    this.speed = 0;
+    this.color = color;
+    this.accent = accent;
+    this.style = style;
+    this.name = name;
+    this.player = player;
+    this.bot = bot;
+    this.aggression = aggression;
+
+    this.maxSpeed = 10;
+    this.accel = 0.18;
+    this.turnSpeed = 0.062;
+    this.friction = 0.97;
+
+    this.lap = 1;
+    this.currentWp = 0;
+    this.totalLaps = 3;
+    this.finished = false;
+    this.finishTime = null;
+    this.rank = 0;
+    this.position = 1;
+    this.w = 46; this.h = 82;
+    this.drift = 0;
+    this.driftTimer = 0;
+    this.crossedStart = false;   // пересечена ли стартовая линия (для подсчёта кругов)
+  }
+
+  update() {
+    if (this.finished) {
+      this.speed *= 0.92;
+      this.move();
+      this.drawDust();
+      return;
+    }
+
+    if (this.player) {
+      if (keys['w'] || keys['arrowup']) {
+        this.speed = Math.min(this.speed + this.accel, this.maxSpeed);
+      }
+      if ((keys['s'] || keys['arrowdown']) && !this.bot) {
+        this.speed = Math.max(this.speed - this.accel*1.5, -this.maxSpeed*0.5);
+      }
+      if (keys['a'] || keys['arrowleft']) {
+        this.angle += this.turnSpeed * Math.max(0.3, Math.min(1, Math.abs(this.speed)/this.maxSpeed));
+      }
+      if (keys['d'] || keys['arrowright']) {
+        this.angle -= this.turnSpeed * Math.max(0.3, Math.min(1, Math.abs(this.speed)/this.maxSpeed));
+      }
+      if (keys[' ']) {
+        this.speed *= 0.96;
+        this.driftTimer = 10;
+      }
+    } else {
+      this.botAI();
+    }
+
+    this.speed *= this.friction;
+    const onRoad = this.isOnRoad();
+    // Вне трассы: плавное, но ощутимое снижение темпа (не мгновенная остановка)
+    if (!onRoad) this.speed *= 1 - (1 - offroadGrip) * 0.05;
+
+    if (Math.abs(this.speed) > 2 && this.driftTimer > 0) {
+      this.driftTimer--;
+      this.drift = Math.sin(Date.now()/40) * 4;
+      this.emitTireSmoke();
+    } else {
+      this.drift *= 0.9;
+    }
+
+    this.move();
+    this.updateWaypoints();
+
+    // пыль с обочины при движении вне трассы
+    if (!onRoad && Math.abs(this.speed) > 1.6 && Math.random() < 0.5) this.emitOffroadDust();
+  }
+
+  botAI() {
+    const n = waypoints.length;
+    const wp = waypoints[this.currentWp];
+    const next = waypoints[(this.currentWp + 1) % n];
+    const dx = wp[0] - this.x, dy = wp[1] - this.y;
+    const dWp = Math.hypot(dx, dy) || 1;
+    const targetAngle = Math.atan2(dx, -dy);
+    const diff = angleDiff(targetAngle, this.angle);
+    const ad = Math.abs(diff);
+
+    const vmax = this.maxSpeed * this.aggression;
+    const maxTurn = this.turnSpeed * 0.95;
+
+    // Целевая скорость: чем больше угол к вэйпоинту, тем ниже скорость.
+    // Так бот вписывается в радиус разворота, а не нарезает круги вокруг точки.
+    let target = vmax * Math.max(0.18, 1 - ad / 1.25);
+    const sinA = Math.max(Math.abs(Math.sin(ad)), 0.12);
+    const vGeo = (maxTurn * Math.max(dWp, 24)) / (2 * sinA);
+    target = Math.min(target, Math.max(1.3, vGeo));
+
+    // Заранее сбрасываем скорость перед крутым поворотом на следующем сегменте
+    const outAngle = Math.atan2(next[0] - wp[0], -(next[1] - wp[1]));
+    const corner = Math.abs(angleDiff(outAngle, targetAngle));
+    const brakeDist = 60 + this.speed * 5;
+    if (corner > 0.3 && dWp < brakeDist) {
+      const cornerSpeed = vmax * Math.max(0.22, 1 - (corner / Math.PI) * 0.9);
+      const k = 1 - dWp / brakeDist;
+      target = Math.min(target, vmax + (cornerSpeed - vmax) * k);
+    }
+
+    // Поворот (не перескакивая направление на цель)
+    if (ad > 0.005) this.angle += Math.sign(diff) * Math.min(ad, maxTurn);
+
+    // Разгон/торможение к целевой скорости
+    if (this.speed < target) {
+      this.speed = Math.min(target, this.speed + this.accel * this.aggression);
+    } else if (this.speed > target) {
+      this.speed = Math.max(target, this.speed * 0.88);
+    }
+  }
+
+  isOnRoad() {
+    const pts = [
+      [this.x, this.y],
+      [this.x + 16, this.y],
+      [this.x - 16, this.y],
+      [this.x, this.y + 20],
+      [this.x, this.y - 20]
+    ];
+    let roadHits = 0;
+    const half = track.roadWidth/2 - 16;
+    for (const [px, py] of pts) {
+      let minD = Infinity;
+      for (let i=0;i<waypoints.length;i++){
+        const p1 = waypoints[i];
+        const p2 = waypoints[(i+1)%waypoints.length];
+        minD = Math.min(minD, distToSegment(px, py, p1[0],p1[1],p2[0],p2[1]));
+      }
+      if (minD < half) roadHits++;
+    }
+    return roadHits >= 2;
+  }
+
+  move() {
+    const rad = this.angle;
+    this.x += Math.sin(rad) * this.speed;
+    this.y -= Math.cos(rad) * this.speed;
+  }
+
+  updateWaypoints() {
+    if (this.finished) return;
+    const n = waypoints.length;
+    for (let guard = 0; guard < n; guard++) {
+      const wp = waypoints[this.currentWp];
+      const prev = waypoints[(this.currentWp - 1 + n) % n];
+      const dx = wp[0] - prev[0], dy = wp[1] - prev[1];
+      const len2 = dx * dx + dy * dy || 1;
+      const d = Math.hypot(this.x - wp[0], this.y - wp[1]);
+      // > 0 — машина уже пересекла перпендикуляр к трассе через вэйпоинт
+      const beyond = ((this.x - wp[0]) * dx + (this.y - wp[1]) * dy) / len2;
+      if (!(d < 62 || (beyond > 0 && d < 130))) break;
+
+      if (this.currentWp === 0) {
+        // Старт/финиш: круг засчитывается при пересечении линии
+        if (this.crossedStart) {
+          this.lap++;
+          if (this.lap > this.totalLaps) {
+            this.finished = true;
+            this.lap = this.totalLaps;
+            this.finishTime = Date.now();
+            if (this.player) screenShake = 12;
+            break;
+          }
+        } else {
+          this.crossedStart = true;
+        }
+      }
+      this.currentWp = (this.currentWp + 1) % n;
+    }
+  }
+
+  // Густой дым от задних шин при дрифте/торможении
+  emitTireSmoke() {
+    const a = this.angle;
+    const cos = Math.cos(a), sin = Math.sin(a);
+    const fx = sin, fy = -cos;                    // вектор «вперёд»
+    const speedFactor = Math.min(1, Math.abs(this.speed) / 8);
+    const count = this.player ? 2 : 1;
+    for (let i = 0; i < count; i++) {
+      const side = count === 2 ? (i === 0 ? -1 : 1) : (Math.random() < 0.5 ? -1 : 1);
+      const lx = side * 13.5, ly = 26.5;          // задние колёса
+      const wx = this.x + lx * cos - ly * sin;
+      const wy = this.y + lx * sin + ly * cos;
+      const back = 0.35 + Math.random() * 0.9 + speedFactor * 0.5;
+      const drift = -this.drift * 0.45 * side + (Math.random() - 0.5) * 0.8;
+      const vx = -fx * back + cos * drift;
+      const vy = -fy * back + sin * drift;
+      particles.push(new Particle(
+        wx, wy,
+        Math.random() < 0.35 ? SMOKE_BRAKE : SMOKE_TIRE,
+        0, 24 + Math.random() * 18,
+        {
+          vx, vy,
+          size: 5.5 + Math.random() * 4,
+          grow: 0.38 + Math.random() * 0.34,
+          drag: 0.955,
+          alpha: 0.58
+        }
+      ));
+    }
+  }
+
+  // Пыль из-под колёс вне асфальта
+  emitOffroadDust() {
+    const a = this.angle;
+    const cos = Math.cos(a), sin = Math.sin(a);
+    for (const side of [-1, 1]) {
+      if (Math.random() < 0.45) continue;
+      const lx = side * 14, ly = 24;
+      const wx = this.x + lx * cos - ly * sin;
+      const wy = this.y + lx * sin + ly * cos;
+      particles.push(new Particle(wx, wy, DUST_COLOR, 0.7, 28 + Math.random() * 18, {
+        vx: -sin * (0.3 + Math.random() * 0.5),
+        vy:  cos * (0.3 + Math.random() * 0.5),
+        size: 6 + Math.random() * 4,
+        grow: 0.34 + Math.random() * 0.28,
+        alpha: 0.34,
+        drag: 0.95
+      }));
+    }
+  }
+
+  drawDust() {
+    if (Math.random() < 0.3) {
+      spawnParticles(this.x, this.y + 25, SMOKE_TIRE, 1, 0.8, 26, {
+        size: 6 + Math.random() * 3,
+        grow: 0.35 + Math.random() * 0.25,
+        alpha: 0.4
+      });
+    }
+  }
+
+  draw() {
+    const sprite = getCarSprite(this.color, this.accent, this.style);
+    ctx.save();
+    ctx.translate(this.x, this.y);
+
+    // Корпус с мягкой тенью
+    ctx.save();
+    ctx.rotate(this.angle);
+    ctx.shadowColor = 'rgba(0,0,0,0.55)';
+    ctx.shadowBlur = 14;
+    ctx.shadowOffsetX = 4;
+    ctx.shadowOffsetY = 6;
+    ctx.drawImage(sprite, -CAR_SPR_W / 2, -CAR_SPR_H / 2, CAR_SPR_W, CAR_SPR_H);
+    ctx.restore();
+
+    // Свет фар и задних фонарей (аддитивное смешивание)
+    ctx.save();
+    ctx.rotate(this.angle);
+    ctx.globalCompositeOperation = 'lighter';
+
+    // Луч фар впереди машины (у ботов чуть слабее)
+    ctx.globalAlpha = this.player ? 0.62 : 0.5;
+    ctx.drawImage(
+      LIGHT_CONE,
+      -LIGHT_CONE.width / 2,
+      -41 - (LIGHT_CONE.height - 8),
+      LIGHT_CONE.width,
+      LIGHT_CONE.height
+    );
+
+    // Тёплые ореолы вокруг фар
+    ctx.globalAlpha = 0.55;
+    for (const s of [-1, 1]) {
+      ctx.drawImage(GLOW_WARM, s * 15 - 16, -43 - 16, 32, 32);
+    }
+    // Ближний свет чуть освещает полосу перед носом
+    ctx.globalAlpha = 0.32;
+    ctx.drawImage(GLOW_WARM, -26, -54, 52, 34);
+
+    // Задние фонари; при дрифте/торможении — ярче и с красным ореолом
+    const braking = this.driftTimer > 0 || this.speed < -0.2;
+    ctx.globalAlpha = braking ? 1 : 0.62;
+    for (const s of [-1, 1]) {
+      const d = braking ? 26 : 18;
+      ctx.drawImage(GLOW_RED, s * 15 - d / 2, 44 - d / 2, d, d);
+    }
+    if (braking) {
+      ctx.globalAlpha = 0.45;
+      for (const s of [-1, 1]) ctx.drawImage(GLOW_RED, s * 15 - 30, 44 - 30, 60, 60);
+    }
+    ctx.restore();
+
+    // Имя пилота
+    ctx.save();
+    ctx.font = 'bold 13px Arial';
+    ctx.textAlign = 'center';
+    ctx.lineWidth = 3;
+    ctx.strokeStyle = 'rgba(0,0,0,0.75)';
+    ctx.strokeText(this.name, 0, -65);
+    ctx.shadowBlur = 8;
+    ctx.shadowColor = this.color;
+    ctx.fillStyle = '#fff';
+    ctx.fillText(this.name, 0, -65);
+    ctx.restore();
+
+    if (this.player && this.driftTimer > 0) {
+      ctx.save();
+      ctx.shadowBlur = 8;
+      ctx.shadowColor = NEON_PINK;
+      ctx.fillStyle = NEON_PINK;
+      ctx.font = 'bold 16px Arial';
+      ctx.textAlign = 'center';
+      ctx.fillText('ДРИФТ', 0, -83);
+      ctx.restore();
+    }
+
+    ctx.restore();
+  }
+}
+
+/* ==================== ПАЛЬМЫ (НЕОНОВЫЕ КРОНЫ, ВИД СВЕРХУ) ==================== */
+function makeRng(seed) {
+  let s = (seed >>> 0) || 1;
+  return () => {
+    s = (Math.imul(s, 1664525) + 1013904223) >>> 0;
+    return s / 4294967296;
+  };
+}
+
+function drawPalm(g, x, y, r, pal, rng) {
+  const fronds = 11 + Math.floor(rng() * 4);     // 11..14 длинных изогнутых листьев
+  const layer = [];
+  for (let i = 0; i < fronds; i++) {
+    const len = r * (0.90 + rng() * 0.24);
+    layer.push({
+      a: (i / fronds) * Math.PI * 2 + (rng() - 0.5) * 0.22,
+      len,
+      bend: len * (0.26 + rng() * 0.22),          // лёгкая закрутка «вертушкой»
+      wid: r * (0.15 + rng() * 0.05)
+    });
+  }
+  const frondPath = (f, scale = 1) => {
+    const len = f.len * scale;
+    const bend = f.bend * scale * scale;
+    const w = f.wid * (0.55 + 0.45 * scale);
+    g.beginPath();
+    g.moveTo(0, 0);
+    g.bezierCurveTo(len * 0.22, -w * 1.15, len * 0.58, -w * 0.85 + bend * 0.45, len, bend);
+    g.bezierCurveTo(len * 0.66, w * 0.45 + bend * 0.72, len * 0.30, w * 0.80 + bend * 0.15, 0, 0);
+    g.closePath();
+  };
+
+  g.save();
+  g.translate(x, y);
+
+  // мягкая тень кроны
+  g.save();
+  g.translate(r * 0.22, r * 0.32);
+  g.fillStyle = 'rgba(0,0,0,0.40)';
+  g.shadowColor = 'rgba(0,0,0,0.45)';
+  g.shadowBlur = 9;
+  for (const f of layer) {
+    g.save(); g.rotate(f.a);
+    frondPath(f, 1); g.fill();
+    g.restore();
+  }
+  g.restore();
+
+  // нижний ярус — короткие тёмные листья для объёма
+  for (const f of layer) {
+    g.save();
+    g.rotate(f.a + Math.PI / fronds);
+    frondPath(f, 0.64);
+    g.fillStyle = pal.base;
+    g.fill();
+    g.restore();
+  }
+
+  // верхний ярус — неоновые листья с градиентом и свечением
+  for (const f of layer) {
+    g.save();
+    g.rotate(f.a);
+    frondPath(f, 1);
+    const lg = g.createLinearGradient(0, 0, f.len, f.bend);
+    lg.addColorStop(0, pal.base);
+    lg.addColorStop(0.40, pal.mid);
+    lg.addColorStop(0.82, pal.rim);
+    lg.addColorStop(1, pal.accent);
+    g.fillStyle = lg;
+    g.shadowColor = pal.accent;
+    g.shadowBlur = r * 0.20;
+    g.fill();
+    g.shadowBlur = 0;
+
+    // прожилка листа
+    g.strokeStyle = 'rgba(225,255,246,0.24)';
+    g.lineWidth = Math.max(0.7, r * 0.024);
+    g.beginPath();
+    g.moveTo(r * 0.05, 0);
+    g.quadraticCurveTo(f.len * 0.46, f.bend * 0.28, f.len * 0.97, f.bend * 0.95);
+    g.stroke();
+
+    // неоновая точка на кончике
+    g.fillStyle = shade(pal.accent, 0.25, 0.8);
+    g.shadowColor = pal.accent;
+    g.shadowBlur = 6;
+    g.beginPath();
+    g.arc(f.len * 0.97, f.bend * 0.95, Math.max(0.7, r * 0.030), 0, Math.PI * 2);
+    g.fill();
+    g.restore();
+  }
+
+  // сердцевина (верхушка пальмы)
+  const coreR = r * 0.17;
+  const core = g.createRadialGradient(-coreR * 0.35, -coreR * 0.35, 1, 0, 0, coreR * 1.2);
+  core.addColorStop(0, shade(pal.accent, 0.45));
+  core.addColorStop(0.5, pal.mid);
+  core.addColorStop(1, pal.base);
+  g.fillStyle = core;
+  g.beginPath();
+  g.arc(0, 0, coreR, 0, Math.PI * 2);
+  g.fill();
+  g.strokeStyle = shade(pal.accent, 0.15, 0.85);
+  g.lineWidth = 1.2;
+  g.shadowColor = pal.accent;
+  g.shadowBlur = 8;
+  g.stroke();
+
+  g.restore();
+}
+
+function drawPalms(g, track, waypoints) {
+  const rng = makeRng(1709 + selectedTrack * 7919);
+  const roadHalf = track.roadWidth / 2;
+  const placed = [];
+  const target = 58;
+
+  for (let tries = 0; tries < 2400 && placed.length < target; tries++) {
+    const r = 19 + rng() * 20;
+    const x = 48 + rng() * (WORLD_W - 96);
+    const y = 78 + rng() * (WORLD_H - 124);
+
+    // не на дороге и не вплотную к её свечению
+    let ok = true;
+    for (let i = 0; i < waypoints.length; i++) {
+      const a = waypoints[i], b = waypoints[(i + 1) % waypoints.length];
+      if (distToSegment(x, y, a[0], a[1], b[0], b[1]) < roadHalf + r + 26) { ok = false; break; }
+    }
+    if (!ok) continue;
+    // кроны не сливаются в кашу
+    for (const p of placed) {
+      if (Math.hypot(p.x - x, p.y - y) < (p.r + r) * 0.86) { ok = false; break; }
+    }
+    if (!ok) continue;
+    placed.push({ x, y, r });
+  }
+
+  // Палитры под тему трассы: неоново-зелёные, бирюзовые и акцентные
+  const palettes = [
+    { base: '#06261b', mid: '#0f6647', rim: track.glowColor, accent: track.border },
+    { base: '#072628', mid: '#0f5a66', rim: track.border, accent: track.glowColor },
+    { base: '#190b29', mid: '#4a1a66', rim: track.finish, accent: track.finish }
+  ];
+
+  for (const p of placed) {
+    const roll = rng();
+    const pal = roll < 0.40 ? palettes[0] : roll < 0.78 ? palettes[1] : palettes[2];
+    drawPalm(g, p.x, p.y, p.r, pal, rng);
+  }
+}
+
+/* ==================== ТРАССА ==================== */
+function drawStaticTrack() {
+  tctx.clearRect(0,0,WORLD_W,WORLD_H);
+
+  const grad = tctx.createRadialGradient(WORLD_W/2, WORLD_H/2, 200, WORLD_W/2, WORLD_H/2, Math.max(WORLD_W,WORLD_H));
+  grad.addColorStop(0, track.grass);
+  grad.addColorStop(1, '#000000');
+  tctx.fillStyle = grad;
+  tctx.fillRect(0,0,WORLD_W,WORLD_H);
+
+  // Сетка на траве (киберпанк сетка)
+  tctx.strokeStyle = 'rgba(0, 242, 255, 0.06)';
+  tctx.lineWidth = 1;
+  const t = Date.now() * 0.0005;
+  tctx.save();
+  tctx.translate((t * 200) % 80, 0);
+  for (let x=0; x<WORLD_W; x+=80) {
+    tctx.beginPath(); tctx.moveTo(x, 0); tctx.lineTo(x, WORLD_H); tctx.stroke();
+  }
+  tctx.translate(0, (t * 200) % 80);
+  for (let y=0; y<WORLD_H; y+=80) {
+    tctx.beginPath(); tctx.moveTo(0, y); tctx.lineTo(WORLD_W, y); tctx.stroke();
+  }
+  tctx.restore();
+
+  // Пальмы на газоне (под дорогой, чтобы полотно всегда было поверх)
+  drawPalms(tctx, track, waypoints);
+
+  tctx.lineJoin = 'round'; tctx.lineCap = 'round';
+
+  // Внутренняя подсветка дороги
+  tctx.strokeStyle = track.road;
+  tctx.lineWidth = track.roadWidth + 36;
+  tctx.shadowBlur = 30;
+  tctx.shadowColor = track.glowColor;
+  for (let i=0;i<waypoints.length;i++){
+    const p1 = waypoints[i]; const p2 = waypoints[(i+1)%waypoints.length];
+    tctx.beginPath(); tctx.moveTo(p1[0], p1[1]); tctx.lineTo(p2[0], p2[1]); tctx.stroke();
+  }
+  tctx.shadowBlur = 0;
+
+  // Основное полотно
+  tctx.strokeStyle = track.border;
+  tctx.lineWidth = track.roadWidth;
+  for (let i=0;i<waypoints.length;i++){
+    const p1 = waypoints[i]; const p2 = waypoints[(i+1)%waypoints.length];
+    tctx.beginPath(); tctx.moveTo(p1[0], p1[1]); tctx.lineTo(p2[0], p2[1]); tctx.stroke();
+  }
+
+  // Бордюр свечения
+  tctx.strokeStyle = track.glowColor;
+  tctx.lineWidth = 16;
+  tctx.shadowBlur = 18;
+  tctx.shadowColor = track.glowColor;
+  for (let i=0;i<waypoints.length;i++){
+    const p1 = waypoints[i]; const p2 = waypoints[(i+1)%waypoints.length];
+    tctx.beginPath(); tctx.moveTo(p1[0], p1[1]); tctx.lineTo(p2[0], p2[1]); tctx.stroke();
+  }
+  tctx.shadowBlur = 0;
+
+  // Финишная черта
+  const p1 = waypoints[waypoints.length-1];
+  const p2 = waypoints[0];
+  const mx = (p1[0]+p2[0])/2, my = (p1[1]+p2[1])/2;
+  const dx = p2[0]-p1[0], dy = p2[1]-p1[1];
+  const len = Math.hypot(dx,dy);
+  const px = -dy/len*96, py = dx/len*96;
+  tctx.strokeStyle = track.finish;
+  tctx.lineWidth = 32;
+  tctx.shadowBlur = 25;
+  tctx.shadowColor = track.finish;
+  tctx.beginPath();
+  tctx.moveTo(mx+px, my+py); tctx.lineTo(mx-px, my-py);
+  tctx.stroke();
+  tctx.shadowBlur = 0;
+}
+
+/* ==================== ИГРА ==================== */
+function setMode(m) {
+  mode = m;
+  showCarSelect();
+}
+
+function showMainMenu() {
+  gameState = 'menu';
+  hideOverlays();
+  document.getElementById('menuMain').classList.remove('hidden');
+  document.getElementById('hud').style.display = 'none';
+  document.getElementById('modeBadge').style.display = 'none';
+  document.getElementById('lapIndicator').textContent = '';
+}
+
+function showCarSelect() {
+  hideOverlays();
+  document.getElementById('menuCar').classList.remove('hidden');
+  const grid = document.getElementById('carGrid');
+  grid.innerHTML = '';
+  CAR_DESIGNS.forEach((c,i) => {
+    const b = document.createElement('button');
+    b.className = 'car-btn' + (i===selectedCar?' selected':'');
+    b.style.borderLeft = `6px solid ${c.color}`;
+    b.style.color = c.color;
+
+    // Превью — тот же процедурный спрайт, что и в игре
+    const thumb = document.createElement('canvas');
+    thumb.className = 'car-thumb';
+    thumb.width = 148; thumb.height = 256;
+    thumb.getContext('2d').drawImage(getCarSprite(c.color, c.accent, c.style), 0, 0, thumb.width, thumb.height);
+    b.appendChild(thumb);
+
+    const name = document.createElement('span');
+    name.className = 'car-btn-name';
+    name.textContent = c.name;
+    b.appendChild(name);
+
+    const cls = document.createElement('span');
+    cls.className = 'car-btn-class';
+    cls.textContent = c.label || c.style;
+    b.appendChild(cls);
+
+    b.onclick = () => {
+      selectedCar = i;
+      document.querySelectorAll('.car-btn').forEach((x,idx)=>{
+        x.className = 'car-btn' + (idx===i?' selected':'');
+        x.style.borderLeft = `6px solid ${CAR_DESIGNS[idx].color}`;
+        x.style.color = CAR_DESIGNS[idx].color;
+      });
+    };
+    grid.appendChild(b);
+  });
+}
+
+function showTrackSelect() {
+  hideOverlays();
+  document.getElementById('menuTrack').classList.remove('hidden');
+  const grid = document.getElementById('trackGrid');
+  grid.innerHTML = '';
+  TRACK_DESIGNS.forEach((t,i) => {
+    const b = document.createElement('button');
+    b.className = 'track-btn';
+    b.textContent = t.name;
+    b.style.borderColor = t.border;
+    b.style.color = t.border;
+    b.onclick = () => showNameInput(i);
+    grid.appendChild(b);
+  });
+}
+
+function showNameInput(trackIdx) {
+  selectedTrack = trackIdx;
+  hideOverlays();
+  document.getElementById('menuName').classList.remove('hidden');
+  const input = document.getElementById('playerNameInput');
+  input.value = playerName;
+  input.focus();
+}
+
+function confirmName() {
+  const input = document.getElementById('playerNameInput');
+  const val = input.value.trim();
+  if (val) playerName = val;
+  startRace(selectedTrack);
+}
+
+function hideOverlays() {
+  document.querySelectorAll('.overlay').forEach(el => el.classList.add('hidden'));
+}
+
+function startRace(trackIdx) {
+  selectedTrack = trackIdx;
+  track = TRACK_DESIGNS[trackIdx];
+  waypoints = track.waypoints.map(p => [...p]);
+  offroadGrip = track.offroadGrip;
+  drawStaticTrack();
+
+  const p1 = waypoints[0];
+  const p2 = waypoints[1];
+  const startAngle = Math.atan2(p2[0]-p1[0], -(p2[1]-p1[1]));
+
+  const totalLaps = mode === 'competitive' ? 3 : 1;
+  const aggression = mode === 'competitive' ? 1.0 : 0.65;
+  const maxSpeed = mode === 'competitive' ? 11 : 8.5;
+
+  cars = [];
+
+  const player = new Car(p1[0]-80, p1[1]+40, CAR_DESIGNS[selectedCar].color,
+                         CAR_DESIGNS[selectedCar].accent, playerName, true, false, 1.0,
+                         CAR_DESIGNS[selectedCar].style);
+  player.angle = startAngle;
+  player.totalLaps = totalLaps;
+  player.maxSpeed = maxSpeed;
+  cars.push(player);
+
+  const shuffled = [...BOT_NAMES].sort(() => 0.5 - Math.random());
+  const botNames = shuffled.slice(0, 5);
+  const otherColors = CAR_DESIGNS.map((_,i)=>i).filter(i=>i!==selectedCar);
+  for(let i=0;i<5;i++){
+    const ci = otherColors[i % otherColors.length];
+    const b = new Car(p1[0]-120-i*52, p1[1]+80+i*36,
+                      CAR_DESIGNS[ci].color, CAR_DESIGNS[ci].accent,
+                      botNames[i], false, true, aggression, CAR_DESIGNS[ci].style);
+    b.angle = startAngle;
+    b.maxSpeed = maxSpeed * (0.85 + Math.random()*0.25);
+    b.totalLaps = totalLaps;
+    cars.push(b);
+  }
+
+  particles = [];
+  screenShake = 0;
+  raceStartTime = Date.now();
+  updateCamera(0, true); // камера сразу центрируется на игроке
+
+  gameState = 'race';
+  hideOverlays();
+  document.getElementById('hud').style.display = 'block';
+  document.getElementById('modeBadge').style.display = 'block';
+  document.getElementById('modeBadge').textContent =
+    mode === 'competitive' ? 'РЕЖИМ: СОСТЯЗАНИЕ (3 КРУГА)' : 'РЕЖИМ: ОБЫЧНАЯ ГОНКА (1 КРУГ)';
+  document.getElementById('lapIndicator').textContent = '';
+}
+
+function updateCamera(dt = 1/60, snap = false) {
+  const p = cars[0];
+  if (!p) return;
+  if (snap) {
+    cameraX = p.x;
+    cameraY = p.y;
+    return;
+  }
+  // Плавное слежение, независимое от FPS: камера всегда держит игрока в центре
+  const k = 1 - Math.exp(-CAMERA_SMOOTH * dt);
+  cameraX += (p.x - cameraX) * k;
+  cameraY += (p.y - cameraY) * k;
+}
+
+function updateRace(dt) {
+  for (const c of cars) c.update();
+
+  updateCamera(dt);
+
+  for (let i=particles.length-1;i>=0;i--){
+    particles[i].update();
+    if (particles[i].life <= 0) particles.splice(i,1);
+  }
+
+  // Расчёт текущих позиций всех машин
+  const positionSorted = [...cars].sort((a, b) => {
+    if (a.finished !== b.finished) return a.finished ? -1 : 1;
+    if (a.finished && b.finished) return (a.finishTime||0) - (b.finishTime||0);
+    if (b.lap !== a.lap) return b.lap - a.lap;
+    if (b.currentWp !== a.currentWp) return b.currentWp - a.currentWp;
+    const nextWp = waypoints[(a.currentWp + 1) % waypoints.length];
+    const da = dist([a.x, a.y], nextWp);
+    const db = dist([b.x, b.y], nextWp);
+    return da - db;
+  });
+  cars.forEach((c, i) => c.position = i + 1);
+
+  if (screenShake > 0) screenShake *= 0.9; else screenShake = 0;
+
+  const player = cars[0];
+  if (player.finished) {
+    finishRace();
+  }
+}
+
+function formatTime(ms) {
+  if (!isFinite(ms) || ms < 0) return '—';
+  const total = ms / 1000;
+  const m = Math.floor(total / 60);
+  const s = total - m * 60;
+  return m > 0
+    ? `${m}:${s.toFixed(2).padStart(5, '0')}`
+    : `${s.toFixed(2)} с`;
+}
+
+// В обычной гонке (1 круг) досчитываем оставшихся ботов, чтобы у всех
+// в таблице были место и время проезда круга, а не «в гонке».
+function completeRemainingRacers(maxSeconds = 180) {
+  const pending = cars.filter(c => !c.finished);
+  if (!pending.length) return;
+
+  const stepMs = 1000 / 60;
+  const maxSteps = Math.round(maxSeconds * 60);
+  const baseTime = Date.now();
+  let remaining = pending.length;
+  let steps = 0;
+
+  while (remaining > 0 && steps < maxSteps) {
+    steps++;
+    for (const c of pending) {
+      if (c.finished) continue;
+      c.update();
+      if (c.finished) {
+        c.finishTime = baseTime + steps * stepMs; // виртуальное время финиша
+        remaining--;
+      }
+    }
+  }
+  particles = []; // дым виртуального доезда не должен попадать на экран результатов
+}
+
+function finishRace() {
+  if (mode === 'regular') completeRemainingRacers();
+
+  // Незавершившие гонку — в конце протокола (Infinity, а не меньшее число!)
+  const sorted = [...cars].sort((a, b) =>
+    (a.finished ? a.finishTime : Infinity) - (b.finished ? b.finishTime : Infinity));
+  sorted.forEach((c, i) => c.rank = i + 1);
+  gameState = 'results';
+  showResults();
+}
+
+function showResults() {
+  hideOverlays();
+  const el = document.getElementById('menuResults');
+  el.classList.remove('hidden');
+  document.getElementById('hud').style.display = 'none';
+  document.getElementById('modeBadge').style.display = 'none';
+  document.getElementById('lapIndicator').textContent = '';
+
+  const list = document.getElementById('resultsList');
+  const sorted = [...cars].sort((a, b) => a.rank - b.rank);
+  const player = cars[0];
+  const title = document.getElementById('resultsTitle');
+  const victory = document.getElementById('victoryText');
+
+  if (player.rank === 1) {
+    title.textContent = 'ПОБЕДА!';
+    title.style.color = '#00f2ff';
+    title.style.textShadow = '0 0 25px rgba(0,242,255,0.9)';
+  } else {
+    title.textContent = `ФИНИШ · ${player.rank}-Е МЕСТО`;
+    title.style.color = '#ff00ff';
+    title.style.textShadow = '0 0 25px rgba(255,0,255,0.9)';
+  }
+  victory.style.display = 'none';
+
+  list.innerHTML = '';
+
+  // Шапка таблицы: место, пилот, время проезда
+  const head = document.createElement('div');
+  head.className = 'row head';
+  const hPos = document.createElement('span'); hPos.className = 'pos'; hPos.textContent = 'Место';
+  const hNm = document.createElement('span'); hNm.className = 'nm'; hNm.textContent = 'Пилот';
+  const hTm = document.createElement('span'); hTm.className = 'tm';
+  hTm.textContent = mode === 'regular' ? 'Время круга' : 'Время';
+  head.append(hPos, hNm, hTm);
+  list.appendChild(head);
+
+  sorted.forEach(c => {
+    const row = document.createElement('div');
+    row.className = 'row' + (c.player ? ' me' : '');
+
+    const pos = document.createElement('span');
+    pos.className = 'pos';
+    pos.textContent = c.rank + '.';
+
+    const nm = document.createElement('span');
+    nm.className = 'nm';
+    nm.textContent = c.name + (c.player ? ' (ВЫ)' : '');
+
+    const tm = document.createElement('span');
+    tm.className = 'tm';
+    tm.textContent = c.finished && raceStartTime
+      ? formatTime(c.finishTime - raceStartTime)
+      : (mode === 'regular' ? '—' : 'в гонке');
+
+    row.append(pos, nm, tm);
+    list.appendChild(row);
+  });
+}
+
+// Мир с учётом камеры и тряски (общий для гонки и экрана результатов)
+function drawWorld() {
+  ctx.save();
+
+  // Камера: игрок всегда в центре экрана
+  ctx.translate(CANVAS_W/2 - cameraX, CANVAS_H/2 - cameraY);
+
+  if (screenShake > 0) {
+    const sx = (Math.random()-0.5)*screenShake;
+    const sy = (Math.random()-0.5)*screenShake;
+    ctx.translate(sx, sy);
+  }
+
+  ctx.drawImage(trackCanvas, 0, 0);
+
+  ctx.save();
+  ctx.shadowBlur = 15;
+  ctx.shadowColor = track.border;
+  ctx.fillStyle = '#fff';
+  ctx.font = 'bold 24px Arial';
+  ctx.textAlign = 'center';
+  ctx.fillText(track.name.toUpperCase(), WORLD_W/2, 40);
+  ctx.restore();
+
+  const p1 = waypoints[waypoints.length-1];
+  const p2 = waypoints[0];
+  const mx = (p1[0]+p2[0])/2, my = (p1[1]+p2[1])/2;
+  ctx.save();
+  ctx.shadowBlur = 20;
+  ctx.shadowColor = track.finish;
+  ctx.fillStyle = track.finish;
+  ctx.font = 'bold 18px Arial';
+  ctx.textAlign = 'center';
+  ctx.fillText('ФИНИШ', mx, my - 40);
+  ctx.restore();
+
+  for (const p of particles) p.draw();
+
+  const ordered = [...cars].sort((a,b) => a.y - b.y);
+  for (const c of ordered) c.draw();
+
+  ctx.restore();
+}
+
+function drawRace() {
+  ctx.fillStyle = '#04040a';
+  ctx.fillRect(0, 0, CANVAS_W, CANVAS_H);
+  drawWorld();
+
+  // HUD (без камеры)
+  const hud = document.getElementById('hud');
+  const pl = cars[0];
+  if (pl.finished) {
+    hud.innerHTML = `СКОРОСТЬ: 0.0 KM/H<br>КРУГ: ${pl.totalLaps}/${pl.totalLaps} — ФИНИШ!`;
+    document.getElementById('lapIndicator').textContent = `ФИНИШ: ${pl.position}-е МЕСТО`;
+  } else {
+    const kmh = Math.abs(pl.speed).toFixed(1);
+    hud.innerHTML = `СКОРОСТЬ: ${kmh} KM/H<br>КРУГ: ${pl.lap}/${pl.totalLaps}<br>ПОЗИЦИЯ: ${pl.position}/${cars.length}`;
+    document.getElementById('lapIndicator').textContent = `КРУГ ${pl.lap}/${pl.totalLaps} · ПОЗИЦИЯ ${pl.position}`;
+  }
+}
+
+function drawResults() {
+  ctx.fillStyle = '#04040a';
+  ctx.fillRect(0, 0, CANVAS_W, CANVAS_H);
+  drawWorld();
+  // Затемняем сцену под окном результатов (камера остаётся на игроке)
+  ctx.fillStyle = 'rgba(5,5,10,0.55)';
+  ctx.fillRect(0, 0, CANVAS_W, CANVAS_H);
+}
+
+/* ==================== ЦИКЛ (ФИКСИРОВАННЫЙ ШАГ 60 ГЦ) ==================== */
+const STEP_MS = 1000 / 60;
+let lastFrameTime = 0, accumulator = 0;
+
+function loop(ts) {
+  const dtMs = lastFrameTime ? Math.min(100, Math.max(0, ts - lastFrameTime)) : STEP_MS;
+  lastFrameTime = ts || 0;
+
+  if (gameState === 'race') {
+    accumulator += dtMs;
+    let steps = 0;
+    while (accumulator >= STEP_MS && steps < 5) {
+      updateRace(STEP_MS / 1000);
+      accumulator -= STEP_MS;
+      steps++;
+      if (gameState !== 'race') { accumulator = 0; break; }
+    }
+    if (steps >= 5) accumulator = 0;
+    if (gameState === 'race') drawRace();
+    else if (gameState === 'results') drawResults();
+  } else if (gameState === 'results') {
+    accumulator = 0;
+    updateCamera(dtMs / 1000); // камера продолжает следить за игроком и на экране результатов
+    drawResults();
+  }
+  requestAnimationFrame(loop);
+}
+
+requestAnimationFrame(loop);
+
+window.addEventListener('keydown', e => {
+  if (e.key.toLowerCase() === 'r' && gameState === 'results') showMainMenu();
+  if (e.key === 'Enter' && gameState === 'menu' && !document.getElementById('menuName').classList.contains('hidden')) {
+    confirmName();
+  }
+});
+</script>
+
+</body>
+</html>
