@@ -296,6 +296,7 @@ let offroadGrip = 0.6;
 let particles = [];
 let screenShake = 0;
 let raceStartTime = 0;
+let fastForward = false;   // режим моментального досчёта гонщиков после финиша игрока
 
 // Камера (следует за игроком): cameraX/cameraY — точка мира в центре экрана
 let cameraX = 0;
@@ -1760,6 +1761,7 @@ class Car {
 
   // Густой дым от задних шин при дрифте/торможении
   emitTireSmoke() {
+    if (fastForward) return;
     const a = this.angle;
     const cos = Math.cos(a), sin = Math.sin(a);
     const fx = sin, fy = -cos;                    // вектор «вперёд»
@@ -1791,6 +1793,7 @@ class Car {
 
   // Пыль из-под колёс вне асфальта
   emitOffroadDust() {
+    if (fastForward) return;
     const a = this.angle;
     const cos = Math.cos(a), sin = Math.sin(a);
     for (const side of [-1, 1]) {
@@ -2432,9 +2435,10 @@ function formatTime(ms) {
     : `${s.toFixed(2)} с`;
 }
 
-// В обычной гонке (1 круг) досчитываем оставшихся ботов, чтобы у всех
-// в таблице были место и время проезда круга, а не «в гонке».
-function completeRemainingRacers(maxSeconds = 180) {
+// Игрок пересёк финиш — таблица лидеров должна появиться сразу.
+// Поэтому всех, кто ещё в гонке, моментально досчитываем: у каждого
+// гонщика в протоколе будет и место, и время.
+function completeRemainingRacers(maxSeconds = 240) {
   const pending = cars.filter(c => !c.finished);
   if (!pending.length) return;
 
@@ -2444,22 +2448,56 @@ function completeRemainingRacers(maxSeconds = 180) {
   let remaining = pending.length;
   let steps = 0;
 
-  while (remaining > 0 && steps < maxSteps) {
-    steps++;
-    for (const c of pending) {
-      if (c.finished) continue;
-      c.update();
-      if (c.finished) {
-        c.finishTime = baseTime + steps * stepMs; // виртуальное время финиша
-        remaining--;
+  fastForward = true;
+  try {
+    while (remaining > 0 && steps < maxSteps) {
+      steps++;
+      for (const c of pending) {
+        if (c.finished) continue;
+        c.update();
+        if (c.finished) {
+          c.finishTime = baseTime + steps * stepMs; // виртуальное время финиша
+          remaining--;
+        }
       }
     }
+
+    // Если кто-то всё же не доехал — считаем время по оставшейся дистанции
+    for (const c of pending) {
+      if (c.finished) continue;
+      c.finishTime = baseTime + (steps + estimateRemainingSteps(c)) * stepMs;
+    }
+  } finally {
+    fastForward = false;
+    particles = []; // дым виртуального доезда не должен попадать на экран результатов
   }
-  particles = []; // дым виртуального доезда не должен попадать на экран результатов
+}
+
+// Оценка «сколько шагов осталось» для застрявшего гонщика
+function estimateRemainingSteps(c) {
+  const n = waypoints.length;
+  let lapLen = 0;
+  for (let i = 0; i < n; i++) {
+    const a = waypoints[i], b = waypoints[(i + 1) % n];
+    lapLen += Math.hypot(b[0] - a[0], b[1] - a[1]);
+  }
+  let dist = 0;
+  for (let k = 0; k < n; k++) {
+    const a = waypoints[(c.currentWp + k) % n],
+          b = waypoints[(c.currentWp + k + 1) % n];
+    dist += Math.hypot(b[0] - a[0], b[1] - a[1]);
+  }
+  const lapsLeft = Math.max(0, c.totalLaps - c.lap);
+  dist += lapLen * lapsLeft;
+  const speed = Math.max(3, Math.abs(c.speed) || c.maxSpeed * 0.6);
+  return Math.ceil(dist / speed);
 }
 
 function finishRace() {
-  if (mode === 'regular') completeRemainingRacers();
+  if (gameState === 'results') return;
+
+  // Сразу по пересечении линии: досчёт остальных и вывод таблицы
+  completeRemainingRacers();
 
   // Незавершившие гонку — в конце протокола (Infinity, а не меньшее число!)
   const sorted = [...cars].sort((a, b) =>
@@ -2520,9 +2558,9 @@ function showResults() {
 
     const tm = document.createElement('span');
     tm.className = 'tm';
-    tm.textContent = c.finished && raceStartTime
+    tm.textContent = c.finishTime && raceStartTime
       ? formatTime(c.finishTime - raceStartTime)
-      : (mode === 'regular' ? '—' : 'в гонке');
+      : 'в гонке';
 
     row.append(pos, nm, tm);
     list.appendChild(row);
