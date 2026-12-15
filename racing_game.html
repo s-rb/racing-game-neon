@@ -27,6 +27,7 @@
   .btn.secondary:hover { border-color: #00f2ff; color: #00f2ff; box-shadow: 0 0 25px rgba(255,0,255,0.6); }
 
   .menu-group { display: flex; flex-wrap: wrap; gap: 14px; justify-content: center; margin: 25px 0; }
+  #trackGrid { max-width: 706px; }
   .car-btn { background: rgba(20, 20, 40, 0.7); color: #fff; padding: 8px 12px 10px; font-size: 14px; border-radius: 8px; cursor: pointer; border: 2px solid #333; transition: all 0.2s; min-width: 126px; text-align: center; display: flex; flex-direction: column; align-items: center; gap: 2px; }
   .car-btn.selected { border-color: #f1c40f; background: rgba(241, 196, 15, 0.15); box-shadow: 0 0 15px rgba(241,196,15,0.4); }
   .car-btn:hover { border-color: #00f2ff; background: rgba(0,242,255,0.1); }
@@ -35,8 +36,12 @@
   .car-btn-name { font-weight: 800; letter-spacing: 0.4px; white-space: nowrap; }
   .car-btn-class { font-size: 10px; letter-spacing: 1.6px; text-transform: uppercase; opacity: 0.6; }
 
-  .track-btn { background: rgba(20, 20, 40, 0.7); color: #00f2ff; padding: 12px 24px; font-size: 15px; border-radius: 6px; cursor: pointer; border: 2px solid #00f2ff; margin: 8px; transition: all 0.2s; box-shadow: 0 0 10px rgba(0,242,255,0.2); }
-  .track-btn:hover { background: rgba(0,242,255,0.15); box-shadow: 0 0 25px rgba(0,242,255,0.6); }
+  .track-btn { position: relative; background: linear-gradient(180deg, rgba(16, 18, 34, 0.95), rgba(8, 9, 18, 0.95)); color: #00f2ff; padding: 10px 12px 12px; font-size: 15px; border-radius: 10px; cursor: pointer; border: 2px solid currentColor; margin: 0; transition: transform 0.18s, box-shadow 0.18s, background 0.18s; box-shadow: 0 0 14px rgba(0, 0, 0, 0.55), inset 0 0 18px rgba(0, 0, 0, 0.45); display: flex; flex-direction: column; align-items: center; gap: 5px; width: 222px; overflow: hidden; }
+  .track-btn:hover { transform: translateY(-4px); box-shadow: 0 0 26px currentColor, inset 0 0 22px rgba(255, 255, 255, 0.06); }
+  .track-btn:active { transform: translateY(-1px) scale(0.99); }
+  .track-thumb { width: 198px; height: 124px; display: block; border-radius: 6px; background: radial-gradient(circle at 50% 45%, rgba(255, 255, 255, 0.055), rgba(0, 0, 0, 0.6)); }
+  .track-name { font-weight: 800; letter-spacing: 0.5px; }
+  .track-meta { font-size: 10.5px; letter-spacing: 1.5px; text-transform: uppercase; opacity: 0.62; white-space: nowrap; }
 
   .hint { margin-top: 25px; color: #666; font-size: 14px; text-shadow: 0 0 5px rgba(0,242,255,0.3); }
 
@@ -127,8 +132,8 @@
 /* ==================== КОНСТАНТЫ ==================== */
 const CANVAS_W = 1100;
 const CANVAS_H = 800;
-const WORLD_W = 2200;  // в 2 раза шире
-const WORLD_H = 1600;  // в 2 раза выше
+const WORLD_W = 3800;  // большой мир: трассы стали заметно длиннее
+const WORLD_H = 2500;
 
 const NEON_BLUE = '#00f2ff';
 const NEON_PINK = '#ff00ff';
@@ -153,12 +158,17 @@ const TRACK_DESIGNS = [
     border: NEON_BLUE,
     finish: NEON_PINK,
     offroadGrip: 0.65,
-    roadWidth: 128, // в 2 раза шире
+    roadWidth: 128,
     glowColor: NEON_BLUE,
     waypoints: [
-      [1120,240],[1400,240],[1680,400],[1880,660],[1880,940],
-      [1720,1140],[1400,1220],[1080,1220],[800,1100],[600,860],
-      [600,580],[800,400]
+      [1455,461],[1604,461],[1754,461],[1903,461],[2052,465],[2200,473],
+      [2349,486],[2497,505],[2642,535],[2782,585],[2912,657],[3026,753],
+      [3119,868],[3184,1002],[3216,1147],[3214,1296],[3185,1442],[3127,1578],
+      [3040,1699],[2928,1796],[2799,1871],[2663,1930],[2520,1973],[2374,2003],
+      [2227,2026],[2079,2043],[1930,2054],[1781,2058],[1632,2053],[1484,2036],
+      [1338,2006],[1197,1960],[1064,1893],[941,1810],[827,1713],[728,1602],
+      [654,1474],[624,1328],[650,1183],[662,1036],[598,902],[547,763],
+      [528,615],[565,479],[710,461],[859,461],[1008,461],[1157,461],[1306,461]
     ]
   },
   {
@@ -171,9 +181,15 @@ const TRACK_DESIGNS = [
     roadWidth: 128,
     glowColor: NEON_PINK,
     waypoints: [
-      [1040,280],[1440,280],[1760,480],[1920,780],[1860,1100],
-      [1520,1240],[1120,1260],[720,1220],[480,1020],[400,740],
-      [520,460],[800,300]
+      [1583,526],[1736,529],[1889,534],[2042,543],[2194,557],[2346,578],
+      [2497,604],[2644,645],[2786,702],[2919,776],[3041,869],[3143,982],
+      [3217,1116],[3257,1263],[3259,1415],[3223,1564],[3157,1701],[3058,1818],
+      [2941,1916],[2809,1992],[2667,2050],[2520,2092],[2370,2122],[2218,2140],
+      [2084,2086],[2093,1939],[2179,1815],[2304,1728],[2380,1598],[2367,1449],
+      [2254,1349],[2106,1338],[1976,1416],[1916,1554],[1859,1695],[1772,1821],
+      [1656,1920],[1518,1984],[1366,1984],[1222,1934],[1098,1845],[1015,1719],
+      [1036,1572],[1026,1424],[946,1294],[898,1149],[893,998],[939,853],
+      [880,724],[832,600],[972,548],[1124,533],[1277,528],[1430,526]
     ]
   },
   {
@@ -186,8 +202,12 @@ const TRACK_DESIGNS = [
     roadWidth: 128,
     glowColor: '#bc13fe',
     waypoints: [
-      [1120,420],[1400,420],[1640,580],[1680,820],[1560,1040],
-      [1280,1100],[1000,1040],[880,820],[920,580]
+      [1947,617],[2093,651],[2233,702],[2365,772],[2486,861],[2591,967],
+      [2667,1095],[2702,1240],[2680,1387],[2611,1519],[2507,1626],[2385,1712],
+      [2253,1782],[2111,1829],[1963,1850],[1814,1838],[1668,1806],[1526,1759],
+      [1389,1699],[1264,1617],[1158,1511],[1083,1382],[1075,1235],[1105,1090],
+      [1060,949],[1011,809],[1070,676],[1201,610],[1350,592],[1499,587],
+      [1649,587],[1799,596]
     ]
   },
   {
@@ -200,9 +220,15 @@ const TRACK_DESIGNS = [
     roadWidth: 120,
     glowColor: '#00ffff',
     waypoints: [
-      [1120,200],[1440,200],[1720,360],[1880,640],[1880,960],
-      [1680,1160],[1360,1240],[1040,1240],[720,1120],[560,840],
-      [520,520],[800,320]
+      [1381,402],[1529,401],[1676,402],[1823,406],[1970,413],[2117,424],
+      [2264,438],[2410,458],[2555,484],[2696,523],[2833,579],[2959,653],
+      [3073,747],[3171,856],[3251,980],[3308,1115],[3340,1258],[3340,1405],
+      [3311,1549],[3255,1685],[3172,1806],[3062,1904],[2938,1982],[2806,2048],
+      [2669,2101],[2528,2143],[2384,2174],[2238,2197],[2092,2211],[1945,2218],
+      [1797,2217],[1650,2207],[1504,2188],[1360,2160],[1219,2116],[1084,2058],
+      [957,1983],[842,1892],[745,1782],[675,1653],[653,1510],[699,1371],
+      [678,1228],[614,1096],[585,952],[570,805],[537,662],[526,518],
+      [647,452],[793,431],[940,419],[1087,410],[1234,405]
     ]
   },
   {
@@ -215,9 +241,14 @@ const TRACK_DESIGNS = [
     roadWidth: 116,
     glowColor: '#00ff88',
     waypoints: [
-      [1120,280],[1480,280],[1760,520],[1840,840],[1640,1080],
-      [1400,1160],[1080,1120],[800,1040],[640,800],[640,520],
-      [840,320],[1120,320]
+      [2004,499],[2160,499],[2317,499],[2473,499],[2629,511],[2783,537],
+      [2933,584],[3073,652],[3198,746],[3291,871],[3340,1018],[3316,1170],
+      [3226,1297],[3093,1378],[2941,1412],[2790,1380],[2661,1294],[2508,1297],
+      [2369,1368],[2249,1467],[2125,1562],[1980,1619],[1825,1635],[1679,1584],
+      [1553,1493],[1402,1504],[1251,1531],[1104,1481],[985,1381],[924,1238],
+      [942,1085],[1020,953],[965,811],[845,714],[698,662],[608,552],
+      [752,507],[908,499],[1065,499],[1221,499],[1378,499],[1534,499],
+      [1691,499],[1847,499]
     ]
   },
   {
@@ -230,9 +261,16 @@ const TRACK_DESIGNS = [
     roadWidth: 132,
     glowColor: '#bc13fe',
     waypoints: [
-      [1120,180],[1520,180],[1840,400],[1920,800],[1680,1120],
-      [1280,1240],[880,1240],[480,1120],[360,800],[440,400],
-      [760,240],[1120,280]
+      [1374,395],[1526,394],[1679,395],[1832,400],[1983,417],[2133,449],
+      [2277,500],[2411,573],[2520,677],[2551,820],[2567,969],[2680,1066],
+      [2829,1066],[2962,992],[3078,894],[3181,782],[3325,755],[3458,827],
+      [3542,954],[3586,1099],[3598,1251],[3580,1402],[3530,1546],[3455,1679],
+      [3357,1796],[3246,1901],[3124,1993],[2995,2074],[2858,2142],[2715,2195],
+      [2567,2233],[2417,2258],[2265,2272],[2112,2277],[1959,2272],[1807,2257],
+      [1656,2234],[1507,2201],[1360,2159],[1218,2104],[1081,2037],[950,1958],
+      [830,1864],[719,1759],[620,1643],[538,1514],[479,1374],[444,1225],
+      [446,1073],[495,930],[513,781],[432,653],[476,523],[614,460],
+      [764,432],[916,415],[1068,406],[1221,400]
     ]
   }
 ];
@@ -1976,9 +2014,9 @@ function drawPalms(g, track, waypoints) {
   const rng = makeRng(1709 + selectedTrack * 7919);
   const roadHalf = track.roadWidth / 2;
   const placed = [];
-  const target = 58;
+  const target = 150;
 
-  for (let tries = 0; tries < 2400 && placed.length < target; tries++) {
+  for (let tries = 0; tries < 6000 && placed.length < target; tries++) {
     const r = 19 + rng() * 20;
     const x = 48 + rng() * (WORLD_W - 96);
     const y = 78 + rng() * (WORLD_H - 124);
@@ -2072,21 +2110,36 @@ function drawStaticTrack() {
   }
   tctx.shadowBlur = 0;
 
-  // Финишная черта
-  const p1 = waypoints[waypoints.length-1];
-  const p2 = waypoints[0];
-  const mx = (p1[0]+p2[0])/2, my = (p1[1]+p2[1])/2;
-  const dx = p2[0]-p1[0], dy = p2[1]-p1[1];
-  const len = Math.hypot(dx,dy);
-  const px = -dy/len*96, py = dx/len*96;
+  // Финишная черта — ровно на первом вэйпоинте, поперёк стартовой прямой
+  const fp = waypoints[0];
+  const prevWp = waypoints[waypoints.length - 1];
+  const fdx = fp[0] - prevWp[0], fdy = fp[1] - prevWp[1];
+  const flen = Math.hypot(fdx, fdy) || 1;
+  const half = track.roadWidth / 2 + 24;
+  const px = -fdy / flen * half, py = fdx / flen * half;
+  tctx.save();
+  tctx.lineCap = 'butt';
   tctx.strokeStyle = track.finish;
-  tctx.lineWidth = 32;
-  tctx.shadowBlur = 25;
+  tctx.lineWidth = 30;
+  tctx.shadowBlur = 26;
   tctx.shadowColor = track.finish;
   tctx.beginPath();
-  tctx.moveTo(mx+px, my+py); tctx.lineTo(mx-px, my-py);
+  tctx.moveTo(fp[0] + px, fp[1] + py);
+  tctx.lineTo(fp[0] - px, fp[1] - py);
   tctx.stroke();
+  // шахматные клетки
+  const cells = 10;
   tctx.shadowBlur = 0;
+  for (let i = 0; i < cells; i++) {
+    const t0 = -1 + 2 * i / cells, t1 = -1 + 2 * (i + 1) / cells;
+    tctx.strokeStyle = i % 2 ? '#0a0a12' : 'rgba(255,255,255,0.92)';
+    tctx.lineWidth = 24;
+    tctx.beginPath();
+    tctx.moveTo(fp[0] + px * t0, fp[1] + py * t0);
+    tctx.lineTo(fp[0] + px * t1, fp[1] + py * t1);
+    tctx.stroke();
+  }
+  tctx.restore();
 }
 
 /* ==================== ИГРА ==================== */
@@ -2144,6 +2197,70 @@ function showCarSelect() {
   });
 }
 
+function trackLengthPx(pts) {
+  let s = 0;
+  for (let i = 0; i < pts.length; i++) {
+    const a = pts[i], b = pts[(i + 1) % pts.length];
+    s += Math.hypot(b[0] - a[0], b[1] - a[1]);
+  }
+  return s;
+}
+
+// Мини-карта трассы для карточки выбора
+function drawTrackMini(cv, t) {
+  const g = cv.getContext('2d');
+  const W = cv.width, H = cv.height;
+  const pts = t.waypoints;
+  let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
+  for (const p of pts) {
+    x0 = Math.min(x0, p[0]); x1 = Math.max(x1, p[0]);
+    y0 = Math.min(y0, p[1]); y1 = Math.max(y1, p[1]);
+  }
+  const pad = 26;
+  const s = Math.min((W - pad * 2) / (x1 - x0), (H - pad * 2) / (y1 - y0));
+  g.clearRect(0, 0, W, H);
+  g.save();
+  g.translate(W / 2, H / 2);
+  g.scale(s, s);
+  g.translate(-(x0 + x1) / 2, -(y0 + y1) / 2);
+  g.lineJoin = 'round';
+  g.lineCap = 'round';
+  g.beginPath();
+  pts.forEach((p, i) => i ? g.lineTo(p[0], p[1]) : g.moveTo(p[0], p[1]));
+  g.closePath();
+
+  // неоновая кромка
+  g.shadowBlur = 34;
+  g.shadowColor = t.glowColor || t.border;
+  g.strokeStyle = t.border;
+  g.lineWidth = 122;
+  g.stroke();
+  g.shadowBlur = 0;
+  // полотно
+  g.strokeStyle = 'rgba(7, 9, 18, 0.94)';
+  g.lineWidth = 104;
+  g.stroke();
+  // осевая
+  g.strokeStyle = t.border;
+  g.globalAlpha = 0.45;
+  g.lineWidth = 12;
+  g.stroke();
+  g.globalAlpha = 1;
+
+  // стартовая линия
+  const p0 = pts[0], pl = pts[pts.length - 1];
+  const dx = p0[0] - pl[0], dy = p0[1] - pl[1];
+  const len = Math.hypot(dx, dy) || 1;
+  const ux = -dy / len, uy = dx / len;
+  g.strokeStyle = t.finish;
+  g.lineWidth = 18;
+  g.beginPath();
+  g.moveTo(p0[0] + ux * 66, p0[1] + uy * 66);
+  g.lineTo(p0[0] - ux * 66, p0[1] - uy * 66);
+  g.stroke();
+  g.restore();
+}
+
 function showTrackSelect() {
   hideOverlays();
   document.getElementById('menuTrack').classList.remove('hidden');
@@ -2152,9 +2269,25 @@ function showTrackSelect() {
   TRACK_DESIGNS.forEach((t,i) => {
     const b = document.createElement('button');
     b.className = 'track-btn';
-    b.textContent = t.name;
-    b.style.borderColor = t.border;
     b.style.color = t.border;
+
+    const cv = document.createElement('canvas');
+    cv.className = 'track-thumb';
+    cv.width = 396; cv.height = 248;
+    drawTrackMini(cv, t);
+    b.appendChild(cv);
+
+    const nm = document.createElement('span');
+    nm.className = 'track-name';
+    nm.textContent = t.name;
+    b.appendChild(nm);
+
+    const meta = document.createElement('span');
+    meta.className = 'track-meta';
+    meta.textContent = (trackLengthPx(t.waypoints) / 1000).toFixed(1) + ' КМ · ' +
+                       Math.round(t.offroadGrip * 100) + '% СЦЕПЛЕНИЯ';
+    b.appendChild(meta);
+
     b.onclick = () => showNameInput(i);
     grid.appendChild(b);
   });
@@ -2187,9 +2320,13 @@ function startRace(trackIdx) {
   offroadGrip = track.offroadGrip;
   drawStaticTrack();
 
-  const p1 = waypoints[0];
-  const p2 = waypoints[1];
-  const startAngle = Math.atan2(p2[0]-p1[0], -(p2[1]-p1[1]));
+  const line = waypoints[0];
+  const before = waypoints[waypoints.length - 1];
+  const sdx = line[0] - before[0], sdy = line[1] - before[1];
+  const sLen = Math.hypot(sdx, sdy) || 1;
+  const sFx = sdx / sLen, sFy = sdy / sLen;   // направление движения через финиш
+  const sPx = -sFy, sPy = sFx;                // поперёк трассы
+  const startAngle = Math.atan2(sdx, -sdy);
 
   const totalLaps = mode === 'competitive' ? 3 : 1;
   const aggression = mode === 'competitive' ? 1.0 : 0.65;
@@ -2197,7 +2334,7 @@ function startRace(trackIdx) {
 
   cars = [];
 
-  const player = new Car(p1[0]-80, p1[1]+40, CAR_DESIGNS[selectedCar].color,
+  const player = new Car(line[0] - sFx * 78, line[1] - sFy * 78, CAR_DESIGNS[selectedCar].color,
                          CAR_DESIGNS[selectedCar].accent, playerName, true, false, 1.0,
                          CAR_DESIGNS[selectedCar].style);
   player.angle = startAngle;
@@ -2205,12 +2342,19 @@ function startRace(trackIdx) {
   player.maxSpeed = maxSpeed;
   cars.push(player);
 
+  const gridSlots = [
+    [-34, 200], [ 34, 260],
+    [-34, 320], [ 34, 380],
+    [-34, 440]
+  ];
   const shuffled = [...BOT_NAMES].sort(() => 0.5 - Math.random());
   const botNames = shuffled.slice(0, 5);
   const otherColors = CAR_DESIGNS.map((_,i)=>i).filter(i=>i!==selectedCar);
   for(let i=0;i<5;i++){
     const ci = otherColors[i % otherColors.length];
-    const b = new Car(p1[0]-120-i*52, p1[1]+80+i*36,
+    const lane = gridSlots[i][0], back = gridSlots[i][1];
+    const b = new Car(line[0] - sFx * back + sPx * lane,
+                      line[1] - sFy * back + sPy * lane,
                       CAR_DESIGNS[ci].color, CAR_DESIGNS[ci].accent,
                       botNames[i], false, true, aggression, CAR_DESIGNS[ci].style);
     b.angle = startAngle;
@@ -2411,14 +2555,18 @@ function drawWorld() {
 
   const p1 = waypoints[waypoints.length-1];
   const p2 = waypoints[0];
-  const mx = (p1[0]+p2[0])/2, my = (p1[1]+p2[1])/2;
+  const fdx = p2[0] - p1[0], fdy = p2[1] - p1[1];
+  const flen = Math.hypot(fdx, fdy) || 1;
+  const fx = -fdy / flen, fy = fdx / flen;
+  const mx = p2[0] - fx * (track.roadWidth / 2 + 46);
+  const my = p2[1] - fy * (track.roadWidth / 2 + 46);
   ctx.save();
   ctx.shadowBlur = 20;
   ctx.shadowColor = track.finish;
   ctx.fillStyle = track.finish;
   ctx.font = 'bold 18px Arial';
   ctx.textAlign = 'center';
-  ctx.fillText('ФИНИШ', mx, my - 40);
+  ctx.fillText('ФИНИШ', mx, my);
   ctx.restore();
 
   for (const p of particles) p.draw();
