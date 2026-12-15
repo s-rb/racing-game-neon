@@ -297,6 +297,7 @@ let particles = [];
 let screenShake = 0;
 let raceStartTime = 0;
 let fastForward = false;   // режим моментального досчёта гонщиков после финиша игрока
+let finishLine = null;     // геометрия финишной линии: точка, направление, полуширина
 
 // Камера (следует за игроком): cameraX/cameraY — точка мира в центре экрана
 let cameraX = 0;
@@ -1607,9 +1608,14 @@ class Car {
     this.drift = 0;
     this.driftTimer = 0;
     this.crossedStart = false;   // пересечена ли стартовая линия (для подсчёта кругов)
+    this.prevX = x;
+    this.prevY = y;
+    this.lineCooldown = 0;       // защита от двойного засчитывания одного касания линии
   }
 
   update() {
+    this.prevX = this.x;
+    this.prevY = this.y;
     if (this.finished) {
       this.speed *= 0.92;
       this.move();
@@ -1653,9 +1659,49 @@ class Car {
 
     this.move();
     this.updateWaypoints();
+    this.checkFinishLine();
 
     // пыль с обочины при движении вне трассы
     if (!onRoad && Math.abs(this.speed) > 1.6 && Math.random() < 0.5) this.emitOffroadDust();
+  }
+
+  // Каждое касание финишной линии = новый круг.
+  // Считаем геометрически (пересечение отрезка движения с линией), поэтому
+  // касание засчитывается даже при широком входе в поворот или срезании.
+  checkFinishLine() {
+    if (this.finished || !finishLine) return;
+    if (this.lineCooldown > 0) { this.lineCooldown--; return; }
+
+    const L = finishLine;
+    const ax = this.prevX - L.x, ay = this.prevY - L.y;
+    const bx = this.x - L.x, by = this.y - L.y;
+    const aAlong = ax * L.dx + ay * L.dy;    // положение до шага вдоль направления гонки
+    const bAlong = bx * L.dx + by * L.dy;    // и после шага
+    if (!(aAlong < 0 && bAlong >= 0)) return; // интересует только движение вперёд через линию
+
+    const t = (bAlong === aAlong) ? 0 : (-aAlong) / (bAlong - aAlong);
+    const nx = -L.dy, ny = L.dx;             // нормаль к линии
+    const latA = ax * nx + ay * ny;
+    const latB = bx * nx + by * ny;
+    const lat = latA + (latB - latA) * t;    // точка касания поперёк полотна
+    if (Math.abs(lat) > L.half) return;      // пролетели мимо полотна — не считаем
+
+    this.lineCooldown = 10;
+    if (!this.crossedStart) {
+      // Первое пересечение на старте — это начало первого круга, а не новый круг
+      this.crossedStart = true;
+      return;
+    }
+
+    this.lap++;
+    if (this.lap > this.totalLaps) {
+      this.finished = true;
+      this.lap = this.totalLaps;
+      this.finishTime = Date.now();
+      if (this.player) screenShake = 12;
+    } else if (this.player) {
+      screenShake = Math.max(screenShake, 6);
+    }
   }
 
   botAI() {
@@ -1740,21 +1786,6 @@ class Car {
       const beyond = ((this.x - wp[0]) * dx + (this.y - wp[1]) * dy) / len2;
       if (!(d < 62 || (beyond > 0 && d < 130))) break;
 
-      if (this.currentWp === 0) {
-        // Старт/финиш: круг засчитывается при пересечении линии
-        if (this.crossedStart) {
-          this.lap++;
-          if (this.lap > this.totalLaps) {
-            this.finished = true;
-            this.lap = this.totalLaps;
-            this.finishTime = Date.now();
-            if (this.player) screenShake = 12;
-            break;
-          }
-        } else {
-          this.crossedStart = true;
-        }
-      }
       this.currentWp = (this.currentWp + 1) % n;
     }
   }
@@ -2330,6 +2361,13 @@ function startRace(trackIdx) {
   const sFx = sdx / sLen, sFy = sdy / sLen;   // направление движения через финиш
   const sPx = -sFy, sPy = sFx;                // поперёк трассы
   const startAngle = Math.atan2(sdx, -sdy);
+
+  // Финишная линия для подсчёта кругов: точка waypoints[0], направление гонки
+  finishLine = {
+    x: line[0], y: line[1],
+    dx: sFx, dy: sFy,
+    half: track.roadWidth / 2 + 64
+  };
 
   const totalLaps = mode === 'competitive' ? 3 : 1;
   const aggression = mode === 'competitive' ? 1.0 : 0.65;
